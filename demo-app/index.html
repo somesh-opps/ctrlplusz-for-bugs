@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BugReplay SDK Demo</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 600px; margin: 60px auto; padding: 0 16px; }
+      h1 { color: #1a1a2e; }
+      button { padding: 10px 20px; margin: 6px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+      .btn-primary { background: #4f46e5; color: white; }
+      .btn-danger  { background: #dc2626; color: white; }
+      .btn-success { background: #16a34a; color: white; }
+      #log { background: #f4f4f5; border-radius: 8px; padding: 16px; margin-top: 20px; font-family: monospace; font-size: 13px; min-height: 100px; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>🐛 BugReplay SDK Demo</h1>
+    <p>Open DevTools → Network to see the capsule POST attempt.</p>
+    <button class="btn-primary" id="btn-add">🛒 Add to Cart</button>
+    <button class="btn-primary" id="btn-checkout">💳 Checkout</button>
+    <button class="btn-primary" id="btn-fetch">🌐 Make Fetch Request</button>
+    <button class="btn-danger"  id="btn-error">💥 Trigger Error</button>
+    <div id="log">Waiting for events…</div>
+
+    <script type="module">
+      import { BugReplay } from '/sdk/dist/index.js';
+
+      const log = document.getElementById('log');
+      const append = (msg) => { log.textContent += '\n' + msg; };
+
+      // ── 1. Initialize SDK ──────────────────────────────────────────────
+      const bugReplay = new BugReplay({
+        endpoint: 'http://localhost:3000/api',
+        apiKey: 'demo-key',
+        appVersion: '1.0.0',
+        debug: true,
+      });
+
+      // ── 2. Register state provider ─────────────────────────────────────
+      let cart = { items: [], total: 0 };
+      bugReplay.captureState(() => ({
+        cartItems: cart.items.length,
+        cartTotal: cart.total,
+        currentPage: window.location.pathname,
+      }));
+
+      bugReplay.init();
+      append('✅ BugReplay initialized. Session: ' + bugReplay.getSessionId());
+
+      // ── 3. Add to Cart ─────────────────────────────────────────────────
+      document.getElementById('btn-add').addEventListener('click', () => {
+        cart.items.push({ id: Date.now(), name: 'Widget', price: 9.99 });
+        cart.total += 9.99;
+        bugReplay.track('add_to_cart', { item: 'Widget', price: 9.99 });
+        append('🛒 Added Widget to cart. Total: $' + cart.total.toFixed(2));
+      });
+
+      // ── 4. Checkout ────────────────────────────────────────────────────
+      document.getElementById('btn-checkout').addEventListener('click', () => {
+        bugReplay.track('checkout_initiated', { itemCount: cart.items.length, total: cart.total });
+        append('💳 Checkout initiated with ' + cart.items.length + ' items');
+      });
+
+      // ── 5. Fetch Request ───────────────────────────────────────────────
+      document.getElementById('btn-fetch').addEventListener('click', async () => {
+        append('🌐 Making fetch to /api/products …');
+        try {
+          await fetch('http://localhost:3000/api/products');
+          append('   → fetch complete (captured in network log)');
+        } catch {
+          append('   → fetch failed (backend unavailable, but SDK still works)');
+        }
+      });
+
+      // ── 6. Intentional Error ───────────────────────────────────────────
+      document.getElementById('btn-error').addEventListener('click', () => {
+        append('💥 Throwing intentional error…');
+        // SDK auto-captures this via window 'error'
+        setTimeout(() => {
+          throw new Error('Demo: Intentional checkout failure at step 3');
+        }, 0);
+      });
+    </script>
+  </body>
+</html>

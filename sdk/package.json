@@ -15,8 +15,7 @@
   },
   "files": [
     "dist",
-    "README.md",
-    "LICENSE"
+    "README.md"
   ],
   "scripts": {
     "build": "tsup",
@@ -39,6 +38,7 @@
   "author": "CtrlPlus",
   "license": "MIT",
   "devDependencies": {
+    "@ctrlplus/shared": "*",
     "@types/node": "^22.20.2",
     "eslint": "^10.10.0",
     "jsdom": "^30.0.1",

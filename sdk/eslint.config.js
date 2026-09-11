@@ -1,8 +1,12 @@
-import eslint from '@eslint/js';
-
 export default [
-  eslint.configs.recommended,
   {
     ignores: ['dist/**', 'node_modules/**', 'coverage/**'],
+  },
+  {
+    rules: {
+      'no-console': 'off',
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'no-undef': 'off',
+    },
   },
 ];

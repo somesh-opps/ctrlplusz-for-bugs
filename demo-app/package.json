@@ -1,0 +1,10 @@
+{
+  "name": "@ctrlplus/demo-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BugReplay SDK demo",
+  "scripts": {
+    "dev": "npx serve . -p 8080"
+  },
+  "license": "MIT"
+}
