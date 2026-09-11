@@ -1,11 +1,47 @@
+# Node / JS
 node_modules/
 dist/
 build/
 *.vsix
 .DS_Store
-.env
-.env.*
-!.env.example
+.next/
 coverage/
 *.log
-.next
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+develop-eggs/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Environment / Secrets -- NEVER commit these
+.env
+.env.*
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
