@@ -3,8 +3,9 @@
   "private": true,
   "workspaces": [
     "sdk",
-    "packages/shared",
-    "demo-app"
+    "packages/*",
+    "demo-app",
+    "apps/*"
   ],
   "scripts": {
     "sdk:build": "npm run build --workspace=sdk",
