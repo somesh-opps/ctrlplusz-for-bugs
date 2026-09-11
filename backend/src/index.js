@@ -24,6 +24,9 @@ app.listen(PORT, () => {
   console.log(`[Ctrl+Z for Bugs Backend] Endpoints:`);
   console.log(`  POST http://localhost:${PORT}/api/bug-capsules`);
   console.log(`  GET  http://localhost:${PORT}/api/bug-capsules`);
-  console.log(`  GET  http://localhost:${PORT}/api/bug-capsules/:id`);
   console.log(`  POST http://localhost:${PORT}/api/bug-capsules/:id/analyze`);
+  console.log(`  POST http://localhost:${PORT}/api/payments/create`);
+  console.log(`  POST http://localhost:${PORT}/api/payments/verify`);
+  console.log(`  GET  http://localhost:${PORT}/api/payments/status/:paymentId`);
 });
+
