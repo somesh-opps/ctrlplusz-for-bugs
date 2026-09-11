@@ -30,15 +30,15 @@ def create_capsule(data: BugCapsuleCreate) -> Dict[str, Any]:
     Validates, sanitizes, and inserts a new Bug Capsule into MongoDB.
     Generates UUID4 id and current Unix timestamp (ms) if not provided.
     """
-    capsule_dict = data.model_dump(mode="json")
+    capsule_dict = data.model_dump(by_alias=True, mode="json")
 
     # Generate ID if missing
     if not capsule_dict.get("id"):
         capsule_dict["id"] = str(uuid.uuid4())
 
     # Generate timestamp if missing
-    if not capsule_dict.get("timestamp"):
-        capsule_dict["timestamp"] = int(time.time() * 1000)
+    if not capsule_dict.get("createdAt"):
+        capsule_dict["createdAt"] = int(time.time() * 1000)
 
     # Ensure status default
     if not capsule_dict.get("status"):
@@ -89,7 +89,7 @@ def list_capsules(
     total_count = collection.count_documents(query)
     cursor = (
         collection.find(query, {"_id": 0})
-        .sort("timestamp", -1)
+        .sort("createdAt", -1)
         .skip(clamped_skip)
         .limit(clamped_limit)
     )
@@ -113,7 +113,7 @@ def update_capsule(capsule_id: str, update_data: BugCapsuleUpdate) -> Dict[str, 
     if not existing:
         raise CapsuleNotFoundError(f"Capsule with ID '{capsule_id}' not found.")
 
-    updates = update_data.model_dump(mode="json", exclude_unset=True)
+    updates = update_data.model_dump(by_alias=True, mode="json", exclude_unset=True)
     if not updates:
         return existing
 
@@ -178,9 +178,9 @@ def compare_capsules(capsule_a_id: str, capsule_b_id: str) -> CapsuleComparison:
         sourceMatch=(source_a_str == source_b_str),
         sourceA=source_a_str,
         sourceB=source_b_str,
-        timestampDiffMs=abs(capsule_a.get("timestamp", 0) - capsule_b.get("timestamp", 0)),
-        timestampA=capsule_a.get("timestamp", 0),
-        timestampB=capsule_b.get("timestamp", 0),
+        timestampDiffMs=abs(capsule_a.get("createdAt", 0) - capsule_b.get("createdAt", 0)),
+        timestampA=capsule_a.get("createdAt", 0),
+        timestampB=capsule_b.get("createdAt", 0),
         errorMatch=error_match,
         errorA=error_a,
         errorB=error_b,
@@ -194,6 +194,6 @@ def compare_capsules(capsule_a_id: str, capsule_b_id: str) -> CapsuleComparison:
         environmentB=capsule_b.get("environment"),
         gitContextA=capsule_a.get("gitContext"),
         gitContextB=capsule_b.get("gitContext"),
-        aiAnalysisA=capsule_a.get("aiAnalysis"),
-        aiAnalysisB=capsule_b.get("aiAnalysis"),
+        aiA=capsule_a.get("ai"),
+        aiB=capsule_b.get("ai"),
     )

@@ -192,7 +192,7 @@ def init_indexes() -> bool:
 
         collection = get_capsules_collection()
         collection.create_index([("id", ASCENDING)], unique=True, name="idx_capsule_id")
-        collection.create_index([("timestamp", DESCENDING)], name="idx_capsule_timestamp")
+        collection.create_index([("createdAt", DESCENDING)], name="idx_capsule_createdAt")
         collection.create_index([("source", ASCENDING)], name="idx_capsule_source")
         collection.create_index([("status", ASCENDING)], name="idx_capsule_status")
         logger.info("MongoDB indexes verified/created successfully.")

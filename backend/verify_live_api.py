@@ -12,7 +12,7 @@ from seed import seed_database
 
 def run_verification():
     print("=" * 60)
-    print("RUNNING BUG REPLAY LIVE API END-TO-END VERIFICATION")
+    print("RUNNING BUG REPLAY LIVE API END-TO-END VERIFICATION (CANONICAL)")
     print("=" * 60)
 
     # 1. Setup in-memory mock client for full verification
@@ -35,18 +35,19 @@ def run_verification():
     dev_payload = {
         "id": "live-dev-001",
         "source": "development",
+        "createdAt": 1757570001000,
+        "sessionId": "session-dev-999",
         "error": {
             "name": "TypeError",
             "message": "Cannot read properties of undefined (reading 'split')",
-            "file": "src/parser.ts",
-            "line": 15,
-            "column": 8
+            "stack": "TypeError: Cannot read properties of undefined\n  at parser.ts:15:8"
         },
         "events": [
             {
+                "id": "event-1",
+                "sessionId": "session-dev-999",
                 "timestamp": 1757570001000,
-                "type": "terminal_error",
-                "source": "vscode",
+                "type": "error",
                 "data": {"output": "TypeError: Cannot read properties of undefined"}
             }
         ],
@@ -56,9 +57,17 @@ def run_verification():
             "commit": "abc1234"
         },
         "environment": {
-            "os": "Windows 11",
-            "runtime": "Node.js"
-        }
+            "userAgent": "VSCode",
+            "platform": "Windows",
+            "appVersion": "1.0.0",
+            "url": "local",
+            "referrer": "",
+            "screenWidth": 1920,
+            "screenHeight": 1080,
+            "language": "en",
+            "timezone": "UTC"
+        },
+        "status": "detected"
     }
     res = client.post("/api/capsules/", json=dev_payload)
     assert res.status_code == 201, f"Create failed: {res.status_code} {res.text}"
@@ -68,15 +77,19 @@ def run_verification():
     prod_payload = {
         "id": "live-prod-002",
         "source": "production",
+        "createdAt": 1757570005000,
+        "sessionId": "session-prod-888",
         "error": {
             "name": "PaymentException",
             "message": "Gateway rejected token",
+            "stack": "PaymentException: Gateway rejected token\n  at checkout.js"
         },
         "events": [
             {
+                "id": "event-2",
+                "sessionId": "session-prod-888",
                 "timestamp": 1757570005000,
-                "type": "network_request",
-                "source": "production_sdk",
+                "type": "network",
                 "data": {
                     "url": "https://api.stripe.com/v1/tokens",
                     "auth_token": "secret-live-token-12345",
@@ -87,7 +100,19 @@ def run_verification():
         ],
         "state": {
             "route": "/checkout/pay"
-        }
+        },
+        "environment": {
+            "userAgent": "Mozilla/5.0",
+            "platform": "MacIntel",
+            "appVersion": "1.2.3",
+            "url": "https://example.com/checkout",
+            "referrer": "https://example.com/cart",
+            "screenWidth": 1440,
+            "screenHeight": 900,
+            "language": "en-US",
+            "timezone": "America/New_York"
+        },
+        "status": "detected"
     }
     res = client.post("/api/capsules/", json=prod_payload)
     assert res.status_code == 201
@@ -105,10 +130,10 @@ def run_verification():
     assert res.json()["count"] == 1
     print("[PASS] 5. GET /api/capsules/?source=development -> count:", res.json()["count"])
 
-    res = client.get("/api/capsules/?status=Detected")
+    res = client.get("/api/capsules/?status=detected")
     assert res.status_code == 200
     assert res.json()["count"] == 2
-    print("[PASS] 6. GET /api/capsules/?status=Detected -> count:", res.json()["count"])
+    print("[PASS] 6. GET /api/capsules/?status=detected -> count:", res.json()["count"])
 
     # 7. Test Get Single Capsule
     res = client.get("/api/capsules/live-dev-001")
@@ -118,8 +143,8 @@ def run_verification():
 
     # 8. Test Update Status and AI Analysis (Dashboard & AI Engine)
     patch_data = {
-        "status": "Fix Proposed",
-        "aiAnalysis": {
+        "status": "fix_proposed",
+        "ai": {
             "summary": "Value is undefined before split call.",
             "rootCause": "Input string not validated prior to tokenizer.",
             "suggestedFix": "Add `if (!input) return [];` guard.",
@@ -129,8 +154,8 @@ def run_verification():
     res = client.patch("/api/capsules/live-dev-001", json=patch_data)
     assert res.status_code == 200
     updated = res.json()["capsule"]
-    assert updated["status"] == "Fix Proposed"
-    assert updated["aiAnalysis"]["confidence"] == 0.98
+    assert updated["status"] == "fix_proposed"
+    assert updated["ai"]["confidence"] == 0.98
     print("[PASS] 8. PATCH /api/capsules/live-dev-001 -> new status:", updated["status"])
 
     # 9. Test Replay Endpoint
