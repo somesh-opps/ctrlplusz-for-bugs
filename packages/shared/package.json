@@ -1,0 +1,16 @@
+{
+  "name": "@ctrlplus/shared",
+  "version": "0.1.0",
+  "description": "Shared types and contracts for CtrlPlus Bug Replay",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "license": "MIT",
+  "private": true
+}

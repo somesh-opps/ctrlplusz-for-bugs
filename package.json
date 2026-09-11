@@ -1,0 +1,1 @@
+{"name": "ctrlplusz-for-bugs", "private": true, "workspaces": ["apps/*", "packages/*"]}
