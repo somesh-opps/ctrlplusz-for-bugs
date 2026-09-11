@@ -85,3 +85,31 @@ describe('sanitize', () => {
     expect(() => sanitize(deep)).not.toThrow();
   });
 });
+
+describe('sanitize - mixed object explicit requirement', () => {
+  it('correctly sanitizes a deeply mixed object of arrays, primitives, and objects', () => {
+    const input = {
+      id: 1,
+      publicData: ['a', 'b', 'c'],
+      meta: {
+        theme: 'dark',
+        secrets: [{ apiKey: '123' }, { Token: '456' }, { harmless: 'data' }],
+        nestedConfig: {
+          SECRET: '789',
+          safe: true,
+        },
+      },
+    };
+
+    const result = sanitize(input) as any;
+
+    expect(result.id).toBe(1);
+    expect(result.publicData).toEqual(['a', 'b', 'c']);
+    expect(result.meta.theme).toBe('dark');
+    expect(result.meta.secrets[0].apiKey).toBe('[REDACTED]');
+    expect(result.meta.secrets[1].Token).toBe('[REDACTED]');
+    expect(result.meta.secrets[2].harmless).toBe('data');
+    expect(result.meta.nestedConfig.SECRET).toBe('[REDACTED]');
+    expect(result.meta.nestedConfig.safe).toBe(true);
+  });
+});

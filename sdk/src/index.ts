@@ -35,7 +35,7 @@ export class BugReplay {
   private config: Required<BugReplayConfig>;
   private sessionId: string;
   private recorder: EventRecorder;
-  private capture: CaptureManager;
+  private captureManager: CaptureManager;
   private errorMonitor: ErrorMonitor;
   private network: NetworkMonitor;
   private stateManager: StateManager;
@@ -58,7 +58,7 @@ export class BugReplay {
       void this.handleError(error);
     });
 
-    this.capture = new CaptureManager(this.recorder);
+    this.captureManager = new CaptureManager(this.recorder);
 
     this.apiClient = new ApiClient({
       endpoint: this.config.endpoint,
@@ -73,7 +73,7 @@ export class BugReplay {
     this.initialized = true;
 
     this.network.instrument();
-    this.capture.instrument();
+    this.captureManager.instrument();
     this.errorMonitor.instrument();
 
     this.recorder.record('init', {
@@ -93,7 +93,7 @@ export class BugReplay {
   }
 
   /** Alias for track() */
-  capture_event(type: string, data: Record<string, unknown> = {}): void {
+  capture(type: string, data: Record<string, unknown> = {}): void {
     this.track(type, data);
   }
 
@@ -120,9 +120,27 @@ export class BugReplay {
 
   private async handleError(error: BugError): Promise<void> {
     try {
-      const events = this.recorder.getEvents();
-      const state = this.stateManager.capture();
-      const network = this.network.getEntries();
+      let events: ReturnType<typeof this.recorder.getEvents> = [];
+      try {
+        events = this.recorder.getEvents();
+      } catch (e) {
+        this.log('Failed to extract events', e);
+      }
+
+      let state: ReturnType<typeof this.stateManager.capture> = null;
+      try {
+        state = this.stateManager.capture();
+      } catch (e) {
+        this.log('Failed to extract state', e);
+      }
+
+      let network: ReturnType<typeof this.network.getEntries> = [];
+      try {
+        network = this.network.getEntries();
+      } catch (e) {
+        this.log('Failed to extract network', e);
+      }
+
       const environment = captureEnvironment(this.config.appVersion);
 
       const capsule: BugCapsule = {

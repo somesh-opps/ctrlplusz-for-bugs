@@ -26,15 +26,22 @@ export class NetworkMonitor {
       input: RequestInfo | URL,
       init?: RequestInit
     ): Promise<Response> {
-      const method =
-        (init?.method ??
-          (typeof input === 'string' || input instanceof URL
-            ? 'GET'
-            : (input as Request).method)) ||
-        'GET';
+      let method = 'GET';
+      let url = 'unknown';
 
-      const url =
-        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      try {
+        method =
+          (init?.method ??
+            (typeof input === 'string' || input instanceof URL
+              ? 'GET'
+              : (input as Request).method)) ||
+          'GET';
+
+        url =
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      } catch {
+        // Fallback safely if inputs are inexplicably weird
+      }
 
       const start = Date.now();
       let status: number | null = null;
@@ -43,17 +50,19 @@ export class NetworkMonitor {
         const response = await original(input, init);
         status = response.status;
         return response;
-      } catch (err) {
-        throw err;
       } finally {
-        self.entries.push({
-          method: method.toUpperCase(),
-          url,
-          status,
-          duration: Date.now() - start,
-          timestamp: start,
-          sessionId: self.getSessionId(),
-        });
+        try {
+          self.entries.push({
+            method: method.toUpperCase(),
+            url,
+            status,
+            duration: Date.now() - start,
+            timestamp: start,
+            sessionId: self.getSessionId(),
+          });
+        } catch {
+          // Never break the application if event recording fails
+        }
       }
     };
 

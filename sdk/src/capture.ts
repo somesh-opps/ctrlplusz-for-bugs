@@ -5,6 +5,11 @@ import type { EventRecorder } from './events.js';
 const MAX_TEXT_LENGTH = 100;
 
 function getElementText(el: Element): string {
+  const tag = el.tagName.toUpperCase();
+  // Do not capture form values, passwords, or hidden fields
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    return '';
+  }
   const text = (el.textContent ?? '').trim().slice(0, MAX_TEXT_LENGTH);
   return text;
 }
@@ -23,6 +28,9 @@ export class CaptureManager {
   private clickHandler: ((e: MouseEvent) => void) | null = null;
   private popstateHandler: (() => void) | null = null;
   private instrumented = false;
+
+  private originalPushState: typeof history.pushState | null = null;
+  private originalReplaceState: typeof history.replaceState | null = null;
 
   constructor(recorder: EventRecorder) {
     this.recorder = recorder;
@@ -71,11 +79,11 @@ export class CaptureManager {
 
     // Instrument history.pushState / replaceState for SPA routers
     const self = this;
-    const originalPush = history.pushState.bind(history);
-    const originalReplace = history.replaceState.bind(history);
+    this.originalPushState = history.pushState;
+    this.originalReplaceState = history.replaceState;
 
     history.pushState = function (...args) {
-      originalPush(...args);
+      self.originalPushState!.apply(this, args);
       try {
         self.recorder.record('navigation', {
           url: window.location.href,
@@ -88,7 +96,7 @@ export class CaptureManager {
     };
 
     history.replaceState = function (...args) {
-      originalReplace(...args);
+      self.originalReplaceState!.apply(this, args);
       try {
         self.recorder.record('navigation', {
           url: window.location.href,
@@ -107,9 +115,19 @@ export class CaptureManager {
     if (!this.instrumented) return;
     if (typeof document !== 'undefined' && this.clickHandler) {
       document.removeEventListener('click', this.clickHandler, true);
+      this.clickHandler = null;
     }
     if (typeof window !== 'undefined' && this.popstateHandler) {
       window.removeEventListener('popstate', this.popstateHandler);
+      this.popstateHandler = null;
+    }
+    if (this.originalPushState) {
+      history.pushState = this.originalPushState;
+      this.originalPushState = null;
+    }
+    if (this.originalReplaceState) {
+      history.replaceState = this.originalReplaceState;
+      this.originalReplaceState = null;
     }
     this.instrumented = false;
   }
