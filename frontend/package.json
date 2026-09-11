@@ -1,0 +1,17 @@
+{
+  "name": "fusionix-dashboard",
+  "version": "1.0.0",
+  "description": "Fusionix Dev Bug Intelligence Dashboard",
+  "main": "src/app.js",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test test/frontend.test.js"
+  },
+  "keywords": [
+    "fusionix",
+    "dashboard",
+    "frontend"
+  ],
+  "author": "",
+  "license": "ISC"
+}

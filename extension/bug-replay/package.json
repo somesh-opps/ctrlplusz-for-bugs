@@ -1,0 +1,116 @@
+{
+  "name": "ctrlz-for-bugs",
+  "displayName": "Ctrl+Z for Bugs",
+  "description": "If you can't reproduce it, replay it. AI-powered development failure intelligence and evidence replay for Ctrl+Z for Bugs",
+  "version": "0.1.0",
+  "publisher": "ctrlplusz",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ctrlplusz/ctrlplusz-for-bugs"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "fusionix.startMonitoring",
+        "category": "Ctrl+Z for Bugs",
+        "title": "Start Terminal Monitoring"
+      },
+      {
+        "command": "fusionix.stopMonitoring",
+        "category": "Ctrl+Z for Bugs",
+        "title": "Stop Terminal Monitoring"
+      },
+      {
+        "command": "fusionix.showLastError",
+        "category": "Ctrl+Z for Bugs",
+        "title": "Show Last Bug Capsule"
+      },
+      {
+        "command": "fusionix.analyzeLastBug",
+        "category": "Ctrl+Z for Bugs",
+        "title": "Analyze Last Bug Capsule with AI"
+      },
+      {
+        "command": "fusionix.syncLastBug",
+        "category": "Ctrl+Z for Bugs",
+        "title": "Sync Last Bug Capsule"
+      },
+      {
+        "command": "fusionix.replayLastBug",
+        "category": "Ctrl+Z for Bugs",
+        "title": "Replay Last Bug"
+      },
+      {
+        "command": "fusionix.findCorrelations",
+        "category": "Ctrl+Z for Bugs",
+        "title": "Find Correlated Bugs (Dev ↔ Prod)"
+      },
+      {
+        "command": "fusionix.openBugPanel",
+        "category": "Ctrl+Z for Bugs",
+        "title": "Open Bug Replay Panel"
+      }
+    ],
+"configuration": {
+  "title": "Ctrl+Z for Bugs",
+  "properties": {
+    "fusionix.backendUrl": {
+      "type": "string",
+      "default": "http://localhost:3000",
+      "description": "URL of the Ctrl+Z for Bugs backend"
+    },
+    "fusionix.apiKey": {
+      "type": "string",
+      "default": "",
+      "description": "API key for syncing bug capsules to Ctrl+Z for Bugs backend (sent in x-api-key header)"
+    }
+  }
+}
+  },
+  "dependencies": {
+    "@ctrlplus/shared": "file:../../packages/shared"
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "package:vsix": "npm run package && npx -y @vscode/vsce package --no-dependencies -o ctrlz-for-bugs-0.1.0.vsix",
+    "compile-tests": "tsc -p . --outDir out",
+    "watch-tests": "tsc -p . -w --outDir out",
+    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.90.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "24.x",
+    "@vscode/vsce": "^3.9.2",
+    "typescript-eslint": "^8.61.1",
+    "eslint": "^10.5.0",
+    "esbuild": "^0.28.1",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^6.0.3",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.0.0"
+  },
+  "overrides": {
+    "diff": "^8.0.4",
+    "serialize-javascript": "^7.0.6"
+  }
+}

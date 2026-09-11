@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+
+<html class="h-full dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Ctrl+Z for Bugs — Developer Diagnosis Report</title>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Segoe+UI:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            vscode: {
+              bg: '#181818',
+              editor: '#1e1e1e',
+              side: '#252526',
+              panel: '#202022',
+              input: '#2d2d30',
+              inputHover: '#383838',
+              border: '#333333',
+              borderSubtle: '#2d2d2d',
+              borderHover: '#404040',
+              text: '#cccccc',
+              textMuted: '#858585',
+              textBright: '#f0f0f0',
+              blue: '#007acc',
+              blueHover: '#0062a3',
+              blueActive: '#0e639c',
+              accent: '#3794ff',
+              errorText: '#f85149',
+              errorLine: '#e5534b',
+              errorBg: 'rgba(248, 81, 73, 0.15)',
+              diffAddBg: 'rgba(46, 160, 67, 0.18)',
+              diffAddLine: '#244b2d',
+              diffAddText: '#7ee787',
+              diffDelBg: 'rgba(248, 81, 73, 0.15)',
+              diffDelLine: '#542429',
+              diffDelText: '#f85149',
+            }
+          },
+          fontFamily: {
+            sans: ['"Segoe UI"', '-apple-system', 'BlinkMacSystemFont', 'Roboto', 'Helvetica', 'Arial', sans-serif],
+            mono: ['"JetBrains Mono"', '"Fira Code"', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          borderRadius: {
+            DEFAULT: '2px',
+            'vscode': '2px',
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    /* VS Code Dark native scrollbar */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #181818;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #333333;
+      border-radius: 2px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #444444;
+    }
+
+    /* Native VS Code focus outline */
+    button:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 1px solid #007fd4;
+      outline-offset: -1px;
+    }
+
+    details summary::-webkit-details-marker {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-[#181818] text-[#cccccc] font-sans text-[12px] leading-normal antialiased selection:bg-[#264f78] selection:text-white min-h-screen flex flex-col justify-between">
+<!-- VS CODE EXTENSION TOP BAR -->
+<header class="sticky top-0 z-30 bg-[#252526] border-b border-[#333333] px-3.5 py-2 flex items-center justify-between shadow-xs">
+<div class="flex items-center gap-3">
+<!-- Extension Brand Mark -->
+<div class="flex items-center gap-2">
+<div class="flex items-center justify-center w-5 h-5 rounded-[2px] bg-[#1e1e1e] border border-[#3c3c3c] text-[#3794ff] font-mono text-[11px] font-semibold leading-none shadow-inner">
+          ⎌
+        </div>
+<div class="flex items-center gap-2">
+<span class="font-mono text-[11px] tracking-wider uppercase text-[#f0f0f0] font-semibold">CTRL+Z FOR BUGS</span>
+<span class="text-[#858585] font-mono text-[10px] bg-[#1e1e1e] px-1.5 py-0.5 rounded-[2px] border border-[#333333]">v1.4.2</span>
+</div>
+</div>
+<span class="text-[#3c3c3c] hidden sm:inline">|</span>
+<span class="text-[#858585] text-[11px] hidden sm:inline font-mono">BUG ANALYSIS</span>
+</div>
+<!-- Right Header: Status Pill & View State Switcher -->
+<div class="flex items-center gap-2.5">
+<!-- Restrained status indicator with vibrant green indicator -->
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-[#1a2e1d] border border-[#27492c] text-[11px] font-mono shadow-xs">
+<span class="w-1.5 h-1.5 rounded-full bg-[#3fb950] animate-pulse"></span>
+<span class="text-[#7ee787] tracking-tight uppercase text-[10px] font-semibold">ANALYSIS COMPLETE · HIGH CONFIDENCE</span>
+<span class="text-[#f0f0f0] font-semibold pl-0.5">92%</span>
+</div>
+<!-- State preview switcher -->
+<div class="flex items-center bg-[#181818] p-0.5 rounded-[2px] border border-[#333333] text-[10px] font-mono">
+<button class="px-2 py-0.5 rounded-[2px] bg-[#252526] text-[#f0f0f0] border border-[#3c3c3c] font-medium transition-colors" id="btnStateActive" onclick="showState('active')">Investigation</button>
+<button class="px-2 py-0.5 rounded-[2px] hover:text-[#f0f0f0] text-[#858585] transition-colors" id="btnStateLoading" onclick="showState('loading')">Analyzing</button>
+<button class="px-2 py-0.5 rounded-[2px] hover:text-[#f0f0f0] text-[#858585] transition-colors" id="btnStateEmpty" onclick="showState('empty')">Empty</button>
+</div>
+</div>
+</header>
+<!-- MAIN SCROLLABLE CONTENT AREA -->
+<main class="flex-1 w-full max-w-[920px] mx-auto p-3.5 sm:p-4 flex flex-col gap-3 pb-20">
+<!-- ========================================================================= -->
+<!-- VIEW STATE 1: ACTIVE INVESTIGATION VIEW                                   -->
+<!-- ========================================================================= -->
+<div class="space-y-3" id="stateActive">
+<!-- SECTION 2 & 3: ERROR SUMMARY & MONOSPACE DIAGNOSTIC -->
+<section class="bg-[#202022] border border-[#333333] rounded-[2px] overflow-hidden shadow-sm">
+<!-- Diagnostic Bar -->
+<div class="bg-[#252526] border-b border-[#333333] px-3 py-1.5 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-[1px] bg-[#f85149]"></span>
+<span class="font-mono text-[11px] uppercase tracking-wider text-[#f0f0f0] font-semibold">DIAGNOSTIC REPORT</span>
+<span class="text-[#858585] font-mono text-[10px]">·</span>
+<span class="text-[#f85149] font-mono text-[11px] bg-[#3a1d1d] px-1.5 py-0.5 rounded-[2px] border border-[#5c2424] font-medium">Runtime Exception</span>
+</div>
+<div class="flex items-center gap-2 font-mono text-[10px] text-[#858585]">
+<span>Detected just now</span>
+<span>·</span>
+<button class="text-[#3794ff] hover:text-[#9fcaff] hover:underline flex items-center gap-1" onclick="openLocation()">
+<span>examples/demo-bug.js:7</span>
+</button>
+</div>
+</div>
+<!-- Exception Banner & Stack Trace -->
+<div class="p-3 space-y-2.5 bg-[#1e1e1e]">
+<div>
+<div class="flex items-baseline gap-2">
+<span class="font-mono text-[13px] font-bold text-[#f85149]">TypeError: Cannot read properties of undefined (reading 'cart')</span>
+</div>
+<!-- Metadata inline strip -->
+<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[#858585]">
+<span class="text-[#cccccc]">examples/demo-bug.js</span>
+<span>·</span>
+<span class="text-[#cccccc]">line 7</span>
+<span>·</span>
+<code class="text-[#4ec9b0] bg-[#2d2d30] px-1.5 py-0.5 rounded-[2px] border border-[#404040]">calculateTotal()</code>
+<span>·</span>
+<span>Detected just now</span>
+</div>
+</div>
+<!-- Stack Trace Monospace Box -->
+<div class="bg-[#141414] border border-[#2d2d2d] rounded-[2px] p-2.5 font-mono text-[11px] leading-5">
+<div class="flex items-start justify-between">
+<div class="space-y-0.5">
+<div>
+<span class="text-[#858585]">at</span> <span class="text-[#f0f0f0] font-medium">calculateTotal</span> (<span class="text-[#3794ff] hover:underline cursor-pointer" onclick="openLocation()">examples/demo-bug.js:7:17</span>)
+                </div>
+<div class="text-[#858585] pl-4">
+                  at processOrder (<span class="text-[#cccccc]">examples/demo-bug.js:24:9</span>)
+                </div>
+<div class="text-[#858585] pl-4">
+                  at handleCheckoutEvent (<span class="text-[#cccccc]">src/events/router.js:42:15</span>)
+                </div>
+</div>
+<div class="flex items-center gap-1.5 ml-2">
+<button class="px-2 py-0.5 text-[10px] text-[#3794ff] hover:text-white bg-[#252526] hover:bg-[#333333] border border-[#3c3c3c] rounded-[2px] transition-colors" onclick="openLocation()">
+                  [Jump to Error]
+                </button>
+<button class="px-2 py-0.5 text-[10px] text-[#cccccc] hover:text-white bg-[#252526] hover:bg-[#333333] border border-[#3c3c3c] rounded-[2px] transition-colors" onclick="copyStackTrace(this)">
+                  [Copy Trace]
+                </button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- SECTION 4: ROOT CAUSE (HERO SECTION) -->
+<section class="bg-[#202022] border border-[#333333] rounded-[2px] p-3 shadow-sm">
+<div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#2d2d2d]">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-[1px] bg-amber-400"></span>
+<span class="font-mono text-[11px] uppercase tracking-wider font-semibold text-[#f0f0f0]">ROOT CAUSE</span>
+</div>
+<span class="font-mono text-[10px] text-[#858585] uppercase tracking-wider bg-[#181818] px-1.5 py-0.5 rounded-[2px] border border-[#2d2d2d]">AST Deterministic Match</span>
+</div>
+<div class="space-y-2">
+<p class="text-[13px] text-[#f0f0f0] leading-relaxed">
+            The <code class="px-1.5 py-0.5 rounded-[2px] bg-[#2d2d30] text-[#9cdcfe] font-mono text-[11px] border border-[#404040]">user</code> object is <strong class="text-[#f85149] font-semibold">undefined</strong> when <code class="text-[#4ec9b0] font-mono text-[11px] bg-[#2d2d30] px-1.5 py-0.5 rounded-[2px] border border-[#404040]">calculateTotal()</code> attempts to access <code class="px-1.5 py-0.5 rounded-[2px] bg-[#2d2d30] text-[#9cdcfe] font-mono text-[11px] border border-[#404040]">user.cart</code>.
+          </p>
+<div class="pt-1.5 flex items-center justify-between font-mono text-[11px] text-[#858585] border-t border-[#2d2d2d]">
+<div>Signature: <code class="text-[#f0f0f0] bg-[#181818] px-1 py-0.5 rounded-[2px]">calculateTotal(user)</code> in <span class="text-[#3794ff] cursor-pointer hover:underline" onclick="openLocation()">examples/demo-bug.js:7</span></div>
+<span class="text-[10px] text-[#858585]">Unchecked param invariant</span>
+</div>
+</div>
+</section>
+<!-- SECTION 5 & 6: WHY IT HAPPENED & RECOMMENDED FIX (Grid) -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+<!-- SECTION 5: WHY IT HAPPENED -->
+<div class="bg-[#202022] border border-[#333333] rounded-[2px] p-3 flex flex-col justify-between shadow-xs">
+<div>
+<div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#2d2d2d]">
+<span class="font-mono text-[11px] uppercase tracking-wider font-semibold text-[#f0f0f0]">WHY IT HAPPENED</span>
+<span class="font-mono text-[10px] text-[#858585] bg-[#181818] px-1 py-0.5 rounded-[2px] border border-[#2d2d2d]">Call Flow Invariant</span>
+</div>
+<p class="text-[12px] text-[#cccccc] leading-relaxed">
+              The function receives an undefined user value without validating the input before accessing the cart property. Caller dispatch context omitted session payload normalization.
+            </p>
+</div>
+<div class="mt-2.5 pt-2 border-t border-[#2d2d2d] text-[11px] font-mono text-[#858585]">
+            Scope: <code class="text-[#9cdcfe] bg-[#181818] px-1 py-0.5 rounded-[2px]">processOrder</code> → <code class="text-[#4ec9b0] bg-[#181818] px-1 py-0.5 rounded-[2px]">calculateTotal</code>
+</div>
+</div>
+<!-- SECTION 6: RECOMMENDED FIX -->
+<div class="bg-[#202022] border border-[#333333] rounded-[2px] p-3 flex flex-col justify-between shadow-xs">
+<div>
+<div class="flex items-center justify-between pb-1.5 mb-2 border-b border-[#2d2d2d]">
+<span class="font-mono text-[11px] uppercase tracking-wider font-semibold text-[#f0f0f0]">RECOMMENDED FIX</span>
+<span class="font-mono text-[10px] text-[#7ee787] bg-[#1a2e1d] px-1.5 py-0.5 rounded-[2px] border border-[#27492c]">Nullish Coalesce</span>
+</div>
+<p class="text-[12px] text-[#cccccc] leading-relaxed">
+              Validate <code class="px-1.5 py-0.5 rounded-[2px] bg-[#2d2d30] text-[#9cdcfe] font-mono text-[11px] border border-[#404040]">user</code> and <code class="px-1.5 py-0.5 rounded-[2px] bg-[#2d2d30] text-[#9cdcfe] font-mono text-[11px] border border-[#404040]">user.cart</code> before accessing cart data.
+            </p>
+</div>
+<!-- Compact technical causal chain inline visualization with dark pill surfaces -->
+<div class="mt-2.5 pt-2 border-t border-[#2d2d2d] flex items-center gap-1.5 text-[10px] font-mono text-[#858585] overflow-x-auto">
+<span class="px-1.5 py-0.5 rounded-[2px] bg-[#181818] border border-[#3c3c3c] text-[#cccccc]">undefined user</span>
+<span class="text-[#858585]">→</span>
+<span class="px-1.5 py-0.5 rounded-[2px] bg-[#181818] border border-[#404040] text-amber-300">user.cart</span>
+<span class="text-[#858585]">→</span>
+<span class="px-1.5 py-0.5 rounded-[2px] bg-[#3a1d1d] border border-[#6b2525] text-[#f85149] font-medium">runtime TypeError</span>
+</div>
+</div>
+</div>
+<!-- SECTION 7: PROPOSED CODE CHANGE (AUTHENTIC UNIFIED DIFF VIEWER) -->
+<section class="bg-[#202022] border border-[#333333] rounded-[2px] overflow-hidden shadow-sm">
+<!-- Diff Header Toolbar -->
+<div class="bg-[#252526] border-b border-[#333333] px-3 py-1.5 flex items-center justify-between">
+<div class="flex items-center gap-2 font-mono text-[11px]">
+<span class="font-semibold uppercase tracking-wider text-[#f0f0f0]">PROPOSED CHANGE</span>
+<span class="text-[#3c3c3c]">|</span>
+<span class="text-[#3794ff] hover:text-[#9fcaff] flex items-center gap-1 cursor-pointer hover:underline" onclick="openLocation()">
+              examples/demo-bug.js · line 7
+            </span>
+<span class="text-[#3c3c3c]">|</span>
+<span class="text-[#7ee787] bg-[#1a2e1d] px-1 py-0.2 rounded border border-[#27492c] text-[10px] font-medium">+1 line</span>
+<span class="text-[#f85149] bg-[#3a1d1d] px-1 py-0.2 rounded border border-[#5c2424] text-[10px] font-medium">-1 line</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-[10px] font-mono text-[#7ee787] opacity-0 transition-opacity" id="copyFeedback">Copied</span>
+<button class="px-2 py-0.5 text-[11px] font-mono text-[#cccccc] bg-[#2d2d30] hover:bg-[#383838] hover:text-[#f0f0f0] border border-[#3c3c3c] rounded-[2px] transition-colors" onclick="copyCodeChange()">
+              [ Copy Code Change ]
+            </button>
+<button class="px-2 py-0.5 text-[11px] font-mono text-[#f0f0f0] bg-[#007acc] hover:bg-[#0062a3] border border-[#007acc] rounded-[2px] transition-colors font-medium" onclick="applyPatch(this)">
+              [ Apply Patch ]
+            </button>
+</div>
+</div>
+<!-- Authentic VS Code Diff Table -->
+<div class="font-mono text-[12px] bg-[#1e1e1e] overflow-x-auto select-text">
+<table class="w-full border-collapse">
+<tbody>
+<!-- Line 5: Context -->
+<tr class="hover:bg-[#252526] transition-colors">
+<td class="w-10 text-right pr-3 text-[#858585] border-r border-[#2d2d2d] select-none text-[11px] py-1 bg-[#181818]/60">5</td>
+<td class="w-6 text-center text-[#858585] select-none py-1 bg-[#181818]/60"></td>
+<td class="pl-3 pr-4 text-[#d4d4d4] py-1 whitespace-pre"><span class="text-[#569cd6]">export</span> <span class="text-[#569cd6]">function</span> <span class="text-[#dcdcaa]">calculateTotal</span>(<span class="text-[#9cdcfe]">user</span>) {</td>
+</tr>
+<!-- Line 6: Deleted -->
+<tr class="border-y border-[#542429]" style="background-color: #3b1d1d;">
+<td class="w-10 text-right pr-3 text-[#f85149] border-r border-[#542429] select-none text-[11px] py-1 font-mono font-medium bg-[#311717]">6</td>
+<td class="w-6 text-center text-[#f85149] font-mono font-bold select-none py-1 bg-[#311717]">-</td>
+<td class="pl-3 pr-4 text-[#f85149] py-1 whitespace-pre"><span class="text-[#569cd6]">return</span> <span class="line-through decoration-[#f85149] opacity-80"><span class="text-[#9cdcfe]">user</span>.<span class="text-[#9cdcfe]">cart</span>.<span class="text-[#9cdcfe]">total</span>;</span></td>
+</tr>
+<!-- Line 6: Added -->
+<tr class="border-y border-[#244b2d]" style="background-color: #1a3824;">
+<td class="w-10 text-right pr-3 text-[#7ee787] border-r border-[#244b2d] select-none text-[11px] py-1 font-mono font-medium bg-[#14291c]">6</td>
+<td class="w-6 text-center text-[#7ee787] font-mono font-bold select-none py-1 bg-[#14291c]">+</td>
+<td class="pl-3 pr-4 text-[#7ee787] py-1 whitespace-pre"><span class="text-[#569cd6]">return</span> <span class="font-medium text-[#7ee787]"><span class="text-[#9cdcfe]">user</span>?.<span class="text-[#9cdcfe]">cart</span>?.<span class="text-[#9cdcfe]">total</span> <span class="text-[#d4d4d4]">??</span> <span class="text-[#b5cea8]">0</span>;</span></td>
+</tr>
+<!-- Line 7: Context -->
+<tr class="hover:bg-[#252526] transition-colors">
+<td class="w-10 text-right pr-3 text-[#858585] border-r border-[#2d2d2d] select-none text-[11px] py-1 bg-[#181818]/60">7</td>
+<td class="w-6 text-center text-[#858585] select-none py-1 bg-[#181818]/60"></td>
+<td class="pl-3 pr-4 text-[#d4d4d4] py-1 whitespace-pre"><span class="text-[#d4d4d4]">}</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- SECTION 8: EVIDENCE USED (COLLAPSIBLE SECTION) -->
+<section class="bg-[#202022] border border-[#333333] rounded-[2px] overflow-hidden shadow-sm">
+<details class="group" open="">
+<summary class="cursor-pointer bg-[#252526] px-3 py-1.5 flex items-center justify-between border-b border-[#333333] select-none hover:bg-[#2a2a2c] transition-colors">
+<div class="flex items-center gap-1.5 font-mono text-[11px] text-[#f0f0f0] font-semibold">
+<span class="text-[9px] group-open:rotate-90 transition-transform inline-block text-[#858585]">▶</span>
+<span>EVIDENCE USED</span>
+<span class="text-[#858585] font-normal">(5 sources verified)</span>
+</div>
+<span class="font-mono text-[10px] text-[#858585]">Click to collapse</span>
+</summary>
+<div class="p-2.5 font-mono text-[11px] space-y-1.5 bg-[#181818]">
+<div class="flex items-start gap-2 bg-[#1f2022] p-2 rounded-[2px] border border-[#333333]">
+<span class="text-[#3fb950] font-bold">✓</span>
+<div>
+<span class="text-[#f0f0f0] font-medium">Stack trace:</span>
+<span class="text-[#cccccc] ml-1">Captured from uncaught exception in async dispatch</span>
+</div>
+</div>
+<div class="flex items-start gap-2 bg-[#1f2022] p-2 rounded-[2px] border border-[#333333]">
+<span class="text-[#3fb950] font-bold">✓</span>
+<div>
+<span class="text-[#f0f0f0] font-medium">Source context:</span>
+<span class="text-[#cccccc] ml-1">AST parse of examples/demo-bug.js (commit 8f3a1c)</span>
+</div>
+</div>
+<div class="flex items-start gap-2 bg-[#1f2022] p-2 rounded-[2px] border border-[#333333]">
+<span class="text-[#3fb950] font-bold">✓</span>
+<div>
+<span class="text-[#f0f0f0] font-medium">Git context:</span>
+<span class="text-[#cccccc] ml-1">Uncommitted local changes detected in checkout handler</span>
+</div>
+</div>
+<div class="flex items-start gap-2 bg-[#1f2022] p-2 rounded-[2px] border border-[#333333]">
+<span class="text-[#3fb950] font-bold">✓</span>
+<div>
+<span class="text-[#f0f0f0] font-medium">Terminal output:</span>
+<span class="text-[#cccccc] ml-1">Process exited with exit code 1 (Node.js v20.11.0)</span>
+</div>
+</div>
+<div class="flex items-start gap-2 bg-[#1f2022] p-2 rounded-[2px] border border-[#333333]">
+<span class="text-[#3fb950] font-bold">✓</span>
+<div>
+<span class="text-[#f0f0f0] font-medium">Environment:</span>
+<span class="text-[#cccccc] ml-1">darwin · arm64 (Apple Silicon), VS Code 1.136.1, Replay Capsule #8192</span>
+</div>
+</div>
+</div>
+</details>
+</section>
+<!-- SECTION 9: ENVIRONMENT & RUNTIME (COMPACT TWO-COLUMN METADATA) -->
+<section class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] font-mono">
+<div class="bg-[#202022] border border-[#333333] rounded-[2px] p-2.5 space-y-1.5 shadow-xs">
+<div class="flex justify-between pb-1.5 border-b border-[#2d2d2d] text-[10px] text-[#858585] uppercase tracking-wider">
+<span class="font-semibold text-[#f0f0f0]">Location</span>
+<button class="text-[#3794ff] hover:text-[#9fcaff] hover:underline lowercase" onclick="openLocation()">[open]</button>
+</div>
+<div class="flex justify-between">
+<span class="text-[#858585]">File:</span>
+<span class="text-[#f0f0f0]">examples/demo-bug.js</span>
+</div>
+<div class="flex justify-between">
+<span class="text-[#858585]">Position:</span>
+<span class="text-[#f0f0f0]">Line 7, Col 17</span>
+</div>
+<div class="flex justify-between">
+<span class="text-[#858585]">Scope:</span>
+<span class="text-[#4ec9b0] bg-[#181818] px-1 py-0.2 rounded border border-[#2d2d2d]">calculateTotal(user)</span>
+</div>
+</div>
+<div class="bg-[#202022] border border-[#333333] rounded-[2px] p-2.5 space-y-1.5 shadow-xs">
+<div class="flex justify-between pb-1.5 border-b border-[#2d2d2d] text-[10px] text-[#858585] uppercase tracking-wider">
+<span class="font-semibold text-[#f0f0f0]">Environment &amp; Runtime</span>
+<span class="text-[#858585] lowercase bg-[#181818] px-1 py-0.2 rounded border border-[#2d2d2d]">capsule #8192</span>
+</div>
+<div class="flex justify-between">
+<span class="text-[#858585]">Host OS:</span>
+<span class="text-[#f0f0f0]">darwin · arm64 (Apple Silicon)</span>
+</div>
+<div class="flex justify-between">
+<span class="text-[#858585]">Editor:</span>
+<span class="text-[#f0f0f0]">VS Code 1.136.1</span>
+</div>
+<div class="flex justify-between">
+<span class="text-[#858585]">Runtime:</span>
+<span class="text-[#f0f0f0]">Node.js v20.11.0 · V8 12.0</span>
+</div>
+</div>
+</section>
+</div>
+<!-- ========================================================================= -->
+<!-- VIEW STATE 2: LOADING / ANALYZING STATE                                   -->
+<!-- ========================================================================= -->
+<div class="hidden bg-[#202022] border border-[#333333] rounded-[2px] p-8 flex flex-col items-center justify-center text-center my-4 space-y-3 shadow-md" id="stateLoading">
+<div class="flex items-center gap-3">
+<svg class="animate-spin h-5 w-5 text-[#3794ff]" fill="none" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+<path class="opacity-75" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" fill="currentColor"></path>
+</svg>
+<div class="text-left font-mono">
+<div class="text-[13px] font-semibold text-[#f0f0f0]">Re-analyzing deterministic capsule…</div>
+<div class="text-[11px] text-[#858585]">Querying AST engine and uncommitted branch tree</div>
+</div>
+</div>
+<div class="w-full max-w-sm bg-[#181818] border border-[#2d2d2d] rounded-[2px] p-2.5 text-left font-mono text-[11px] space-y-1.5 mt-2">
+<div class="flex items-center gap-2 text-[#3fb950]">
+<span>✓</span>
+<span>Inspecting stack frames at line 7</span>
+</div>
+<div class="flex items-center gap-2 text-[#3fb950]">
+<span>✓</span>
+<span>Parsing user.cart dereference expression</span>
+</div>
+<div class="flex items-center gap-2 text-[#3794ff] animate-pulse">
+<span>›</span>
+<span>Validating defensive optional chaining patch…</span>
+</div>
+</div>
+<button class="text-[11px] font-mono text-[#858585] hover:text-[#f0f0f0] underline mt-2" onclick="showState('active')">
+        Cancel Analysis
+      </button>
+</div>
+<!-- ========================================================================= -->
+<!-- VIEW STATE 3: EMPTY STATE                                                 -->
+<!-- ========================================================================= -->
+<div class="hidden bg-[#202022] border border-[#333333] rounded-[2px] p-10 flex flex-col items-center justify-center text-center my-4 space-y-3 shadow-md" id="stateEmpty">
+<div class="w-9 h-9 rounded-[2px] border border-[#3c3c3c] flex items-center justify-center text-[#858585] font-mono text-base bg-[#252526]">
+        ⎌
+      </div>
+<div class="space-y-1 font-mono">
+<h3 class="text-[13px] font-semibold text-[#f0f0f0]">No Active Failure Diagnosis</h3>
+<p class="text-[11px] text-[#858585] max-w-sm">No exception capsule is currently loaded in this workspace. Run code replay or trigger an analysis capsule.</p>
+</div>
+<div class="pt-1">
+<button class="px-3 py-1.5 rounded-[2px] bg-[#007acc] hover:bg-[#0062a3] text-white text-[11px] font-mono transition-colors font-medium shadow-xs" onclick="showState('loading'); setTimeout(() =&gt; showState('active'), 1200);">
+          Replay &amp; Analyze Now
+        </button>
+</div>
+</div>
+</main>
+<!-- ========================================================================= -->
+<!-- SECTION 10: BOTTOM ACTION BAR (VS CODE DOCKED FOOTER TOOLBAR)             -->
+<!-- ========================================================================= -->
+<footer class="fixed bottom-0 left-0 right-0 z-40 bg-[#252526] border-t border-[#333333] px-3.5 py-1.5 shadow-lg">
+<div class="w-full max-w-[920px] mx-auto flex flex-wrap items-center justify-between gap-2">
+<!-- Primary Group -->
+<div class="flex items-center gap-1.5 font-mono text-[11px]">
+<!-- [ Replay Bug ] -->
+<button class="px-2.5 py-1 rounded-[2px] bg-[#007acc] hover:bg-[#0062a3] text-white font-medium transition-colors flex items-center gap-1 shadow-xs" onclick="replayBug(this)">
+<span>▶</span>
+<span id="replayBtnText">Replay Bug</span>
+</button>
+<!-- [ Open Error Location ] -->
+<button class="px-2.5 py-1 rounded-[2px] bg-[#2d2d30] hover:bg-[#383838] hover:text-white border border-[#3c3c3c] text-[#cccccc] transition-colors" onclick="openLocation()">
+          Open Error Location
+        </button>
+<!-- [ Inspect Capsule ] -->
+<button class="px-2.5 py-1 rounded-[2px] bg-[#2d2d30] hover:bg-[#383838] hover:text-white border border-[#3c3c3c] text-[#cccccc] transition-colors" onclick="inspectCapsule()">
+          Inspect Capsule
+        </button>
+</div>
+<!-- Secondary Group -->
+<div class="flex items-center gap-1.5 font-mono text-[11px]">
+<!-- [ Copy Code Change ] -->
+<button class="px-2.5 py-1 rounded-[2px] bg-[#2d2d30] hover:bg-[#383838] hover:text-white border border-[#3c3c3c] text-[#cccccc] transition-colors" onclick="copyCodeChange()">
+          Copy Code Change
+        </button>
+<!-- [ Re-analyze ] -->
+<button class="px-2.5 py-1 rounded-[2px] bg-[#2d2d30] hover:bg-[#383838] hover:text-white border border-[#3c3c3c] text-[#cccccc] transition-colors" onclick="reanalyzeBug()">
+          Re-analyze
+        </button>
+</div>
+</div>
+</footer>
+<!-- VS Code Status Bar Notification (Toast) -->
+<div class="fixed bottom-12 right-4 z-50 bg-[#252526] border border-[#3c3c3c] text-[#f0f0f0] px-3 py-1.5 rounded-[2px] shadow-2xl text-[11px] font-mono flex items-center gap-2 transform translate-y-2 opacity-0 pointer-events-none transition-all duration-150" id="ideToast">
+<span class="w-1.5 h-1.5 rounded-full bg-[#3794ff]"></span>
+<span id="ideToastText">Notification</span>
+</div>
+<!-- INTERACTION SCRIPTS -->
+<script>
+    function showState(state) {
+      const activeEl = document.getElementById('stateActive');
+      const loadingEl = document.getElementById('stateLoading');
+      const emptyEl = document.getElementById('stateEmpty');
+      
+      const btnActive = document.getElementById('btnStateActive');
+      const btnLoading = document.getElementById('btnStateLoading');
+      const btnEmpty = document.getElementById('btnStateEmpty');
+
+      activeEl.classList.add('hidden');
+      loadingEl.classList.add('hidden');
+      emptyEl.classList.add('hidden');
+
+      [btnActive, btnLoading, btnEmpty].forEach(btn => {
+        btn.className = 'px-2 py-0.5 rounded-[2px] hover:text-[#f0f0f0] text-[#858585] transition-colors border border-transparent';
+      });
+
+      if (state === 'active') {
+        activeEl.classList.remove('hidden');
+        btnActive.className = 'px-2 py-0.5 rounded-[2px] bg-[#252526] text-[#f0f0f0] border border-[#3c3c3c] font-medium transition-colors';
+      } else if (state === 'loading') {
+        loadingEl.classList.remove('hidden');
+        btnLoading.className = 'px-2 py-0.5 rounded-[2px] bg-[#252526] text-[#f0f0f0] border border-[#3c3c3c] font-medium transition-colors';
+      } else if (state === 'empty') {
+        emptyEl.classList.remove('hidden');
+        btnEmpty.className = 'px-2 py-0.5 rounded-[2px] bg-[#252526] text-[#f0f0f0] border border-[#3c3c3c] font-medium transition-colors';
+      }
+    }
+
+    function notify(text) {
+      const toast = document.getElementById('ideToast');
+      const label = document.getElementById('ideToastText');
+      label.textContent = text;
+      toast.classList.remove('translate-y-2', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-2', 'opacity-0');
+      }, 1900);
+    }
+
+    function copyCodeChange() {
+      const code = `export function calculateTotal(user) {\n    return user?.cart?.total ?? 0;\n}`;
+      navigator.clipboard.writeText(code).then(() => {
+        const fb = document.getElementById('copyFeedback');
+        fb.classList.remove('opacity-0');
+        notify('Copied to clipboard');
+        setTimeout(() => fb.classList.add('opacity-0'), 1500);
+      }).catch(() => {
+        notify('Copied to clipboard');
+      });
+    }
+
+    function copyStackTrace(btn) {
+      const trace = `TypeError: Cannot read properties of undefined (reading 'cart')\n    at calculateTotal (examples/demo-bug.js:7:17)\n    at processOrder (examples/demo-bug.js:24:9)\n    at handleCheckoutEvent (src/events/router.js:42:15)`;
+      navigator.clipboard.writeText(trace);
+      notify('Stack trace copied to clipboard');
+    }
+
+    function openLocation() {
+      notify('Navigating to examples/demo-bug.js:7');
+    }
+
+    function replayBug(btn) {
+      const label = document.getElementById('replayBtnText');
+      label.textContent = 'Replaying…';
+      notify('Replaying execution capsule #8192…');
+      setTimeout(() => {
+        label.textContent = 'Replay Bug';
+        notify('Breakpoint hit at calculateTotal (demo-bug.js:7)');
+      }, 1000);
+    }
+
+    function inspectCapsule() {
+      notify('Opening Capsule inspector window (#8192)');
+    }
+
+    function reanalyzeBug() {
+      showState('loading');
+      setTimeout(() => {
+        showState('active');
+        notify('Analysis verified (92% confidence)');
+      }, 1100);
+    }
+
+    function applyPatch(btn) {
+      btn.textContent = '[ Applied ✓ ]';
+      notify('Patch applied to examples/demo-bug.js');
+      setTimeout(() => {
+        btn.textContent = '[ Apply Patch ]';
+      }, 2000);
+    }
+  </script>
+</body></html>
