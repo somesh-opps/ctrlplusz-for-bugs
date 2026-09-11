@@ -1,0 +1,23 @@
+{
+  "name": "@ctrlplus/shared",
+  "version": "0.1.0",
+  "description": "Shared Bug Capsule and Bug Event contract for Ctrl+Z for Bugs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "ctrlplusz",
+    "shared",
+    "capsule",
+    "events"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

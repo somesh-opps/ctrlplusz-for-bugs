@@ -1,0 +1,12 @@
+cat > .gitignore <<'EOF'
+node_modules/
+dist/
+build/
+*.vsix
+.DS_Store
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+EOF

@@ -1,0 +1,27 @@
+{
+  "name": "ctrlplusz-for-bugs",
+  "version": "1.0.0",
+  "description": "Ctrl+Z for Bugs — If you can't reproduce it, replay it.",
+  "scripts": {
+    "dev": "node backend/src/index.js",
+    "demo:bug": "node examples/demo-bug.js",
+    "demo:seed": "node scripts/seed-demo.js",
+    "demo": "node scripts/seed-demo.js",
+    "backend:start": "node backend/src/index.js",
+    "backend:test": "npm test --prefix backend",
+    "frontend:build": "node frontend/build.js",
+    "frontend:test": "npm test --prefix frontend",
+    "extension:compile": "npm run compile --prefix extension/bug-replay",
+    "extension:test": "npm test --prefix extension/bug-replay",
+    "extension:package": "npm run package:vsix --prefix extension/bug-replay",
+    "test": "npm test --prefix backend && npm test --prefix frontend && npm test --prefix extension/bug-replay"
+  },
+  "keywords": [
+    "ctrlplusz-for-bugs",
+    "bug-replay",
+    "debugging",
+    "ai-analysis"
+  ],
+  "author": "",
+  "license": "ISC"
+}
