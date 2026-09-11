@@ -1,5 +1,6 @@
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status, Depends
+from dependencies.deps import verify_api_key
 from models import (
     BugCapsuleCreate,
     BugCapsuleUpdate,
@@ -24,11 +25,11 @@ from services.capsule_service import (
     update_capsule,
 )
 
-router = APIRouter(prefix="/api/capsules", tags=["Bug Capsules"])
+router = APIRouter(prefix="/api/capsules", tags=["Bug Capsules"], dependencies=[Depends(verify_api_key)])
 
 
 @router.post(
-    "/",
+    "",
     response_model=CapsuleDetailResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a Bug Capsule",
@@ -56,7 +57,7 @@ def create_new_capsule(capsule_in: BugCapsuleCreate):
 
 
 @router.get(
-    "/",
+    "",
     response_model=CapsuleListResponse,
     summary="List Bug Capsules",
     description="List capsules sorted newest first with optional filters (source, status) and pagination.",

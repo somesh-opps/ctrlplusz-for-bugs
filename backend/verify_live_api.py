@@ -69,9 +69,9 @@ def run_verification():
         },
         "status": "detected"
     }
-    res = client.post("/api/capsules/", json=dev_payload)
+    res = client.post("/api/capsules", json=dev_payload)
     assert res.status_code == 201, f"Create failed: {res.status_code} {res.text}"
-    print("[PASS] 3. POST /api/capsules/ (Dev Capsule) -> ID:", res.json()["capsule"]["id"])
+    print("[PASS] 3. POST /api/capsules (Dev Capsule) -> ID:", res.json()["capsule"]["id"])
 
     # 5. Test Ingest Prod Capsule (SDK) with sensitive field redaction
     prod_payload = {
@@ -114,7 +114,7 @@ def run_verification():
         },
         "status": "detected"
     }
-    res = client.post("/api/capsules/", json=prod_payload)
+    res = client.post("/api/capsules", json=prod_payload)
     assert res.status_code == 201
     cap = res.json()["capsule"]
     # Check sensitive data redaction
@@ -122,18 +122,18 @@ def run_verification():
     assert event_data["auth_token"] == "[REDACTED]", "auth_token not redacted!"
     assert event_data["api_key"] == "[REDACTED]", "api_key not redacted!"
     assert event_data["password"] == "[REDACTED]", "password not redacted!"
-    print("[PASS] 4. POST /api/capsules/ (Prod Capsule) with Automatic Secret Redaction verified!")
+    print("[PASS] 4. POST /api/capsules (Prod Capsule) with Automatic Secret Redaction verified!")
 
     # 6. Test Listing and Filtering
-    res = client.get("/api/capsules/?source=development")
+    res = client.get("/api/capsules?source=development")
     assert res.status_code == 200
     assert res.json()["count"] == 1
-    print("[PASS] 5. GET /api/capsules/?source=development -> count:", res.json()["count"])
+    print("[PASS] 5. GET /api/capsules?source=development -> count:", res.json()["count"])
 
-    res = client.get("/api/capsules/?status=detected")
+    res = client.get("/api/capsules?status=detected")
     assert res.status_code == 200
     assert res.json()["count"] == 2
-    print("[PASS] 6. GET /api/capsules/?status=detected -> count:", res.json()["count"])
+    print("[PASS] 6. GET /api/capsules?status=detected -> count:", res.json()["count"])
 
     # 7. Test Get Single Capsule
     res = client.get("/api/capsules/live-dev-001")
@@ -198,7 +198,7 @@ def run_verification():
     assert res.status_code == 200
     spec = res.json()
     assert spec["info"]["title"] == "BUG REPLAY Backend API"
-    assert "/api/capsules/" in spec["paths"]
+    assert "/api/capsules" in spec["paths"]
     print("[PASS] 13. GET /openapi.json -> API Title:", spec["info"]["title"])
 
     print("=" * 60)

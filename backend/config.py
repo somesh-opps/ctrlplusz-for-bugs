@@ -10,8 +10,9 @@ load_dotenv(dotenv_path=env_path, override=True)
 def reload_config():
     """Reload environment variables from .env file."""
     load_dotenv(dotenv_path=env_path, override=True)
-    global MONGODB_URI, DATABASE_NAME, PORT, HOST, CORS_ORIGINS
+    global MONGODB_URI, DATABASE_NAME, PORT, HOST, CORS_ORIGINS, API_KEY
     MONGODB_URI = os.getenv("MONGODB_URI", "")
+    API_KEY = os.getenv("API_KEY", "")
     DATABASE_NAME = os.getenv("DATABASE_NAME", "bug_replay")
     PORT = int(os.getenv("PORT", "8000"))
     HOST = os.getenv("HOST", "0.0.0.0")
@@ -20,6 +21,7 @@ def reload_config():
 
 
 MONGODB_URI = os.getenv("MONGODB_URI", "")
+API_KEY = os.getenv("API_KEY", "")
 DATABASE_NAME = os.getenv("DATABASE_NAME", "bug_replay")
 PORT = int(os.getenv("PORT", "8000"))
 HOST = os.getenv("HOST", "0.0.0.0")
