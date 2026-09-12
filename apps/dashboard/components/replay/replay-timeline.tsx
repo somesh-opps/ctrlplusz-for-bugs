@@ -5,23 +5,23 @@ import type { BugEvent, BugEventType } from "@/lib/types"
 import { Check, Globe, Keyboard, MousePointerClick, Network, OctagonAlert, Zap } from "lucide-react"
 
 const iconMap: Record<BugEventType, typeof Globe> = {
-  page_open: Globe,
-  input: Keyboard,
+  navigation: Globe,
+  custom: Keyboard,
   click: MousePointerClick,
   network: Network,
-  network_error: OctagonAlert,
-  js_error: Zap,
-  state_change: Zap,
+    error: Zap,
+  state: Zap,
+  init: Zap,
 }
 
 const shortLabel: Record<BugEventType, string> = {
-  page_open: "Page",
-  input: "Input",
+  navigation: "Page",
+  custom: "Input",
   click: "Click",
   network: "Request",
-  network_error: "500",
-  js_error: "Error",
-  state_change: "State",
+    error: "Error",
+  state: "State",
+  init: "Init",
 }
 
 interface ReplayTimelineProps {
@@ -37,7 +37,7 @@ export function ReplayTimeline({ events, currentIndex, onSelect }: ReplayTimelin
         const isPast = i < currentIndex
         const isCurrent = i === currentIndex
         const isFuture = i > currentIndex
-        const isError = event.type === "js_error" || event.type === "network_error"
+        const isError = event.type === "error"
         const isCurrentError = isCurrent && isError
         const isPastError = isPast && isError && i === events.length - 1
 

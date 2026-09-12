@@ -30,43 +30,43 @@ function DetailRow({ label, value, mono = true, critical = false }: {
 
 function getEventDetails(event: BugEvent): { label: string; value: string; critical?: boolean }[] {
   switch (event.type) {
-    case "page_open":
+    case "navigation":
       return [
-        { label: "Path", value: event.detail ?? "/payment" },
-        { label: "Time", value: event.timestamp },
+        { label: "Path", value: (event.data ? JSON.stringify(event.data) : "") ?? "/payment" },
+        { label: "Time", value: event.timestamp.toString() },
       ]
-    case "input":
+    case "custom":
       return [
         { label: "Field", value: "Amount" },
         { label: "Value", value: "₹500" },
-        { label: "Time", value: event.timestamp },
+        { label: "Time", value: event.timestamp.toString() },
       ]
     case "click":
       return [
-        { label: "Element", value: event.detail ?? "Pay Now" },
+        { label: "Element", value: (event.data ? JSON.stringify(event.data) : "") ?? "Pay Now" },
         { label: "Action", value: "Click" },
-        { label: "Time", value: event.timestamp },
+        { label: "Time", value: event.timestamp.toString() },
       ]
     case "network":
       return [
         { label: "Method", value: "POST" },
         { label: "Endpoint", value: "/payment" },
-        { label: "Time", value: event.timestamp },
+        { label: "Time", value: event.timestamp.toString() },
       ]
-    case "network_error":
+    case "error":
       return [
         { label: "Status", value: "500", critical: true },
         { label: "Duration", value: "842ms" },
-        { label: "Time", value: event.timestamp },
+        { label: "Time", value: event.timestamp.toString() },
       ]
-    case "js_error":
+    case "error":
       return [
         { label: "Type", value: "TypeError", critical: true },
         { label: "Message", value: "paymentAmount is undefined", critical: true },
-        { label: "Time", value: event.timestamp },
+        { label: "Time", value: event.timestamp.toString() },
       ]
     default:
-      return [{ label: "Detail", value: event.detail ?? "" }, { label: "Time", value: event.timestamp }]
+      return [{ label: "Detail", value: (event.data ? JSON.stringify(event.data) : "") ?? "" }, { label: "Time", value: event.timestamp.toString() }]
   }
 }
 
@@ -77,11 +77,11 @@ const eventTitles: Record<string, string> = {
   network: "Network Request",
   network_error: "Network Error",
   js_error: "Application Error",
-  state_change: "State Change",
+  state: "State Change",
 }
 
 export function ReplayEventDetails({ event, index }: ReplayEventDetailsProps) {
-  const isError = event?.type === "js_error" || event?.type === "network_error"
+  const isError = event?.type === "error"
 
   if (!event) {
     return (
@@ -128,7 +128,7 @@ export function ReplayEventDetails({ event, index }: ReplayEventDetailsProps) {
             isError ? "text-status-critical" : "text-foreground",
           )}
         >
-          {eventTitles[event.type] ?? event.label}
+          {eventTitles[event.type] ?? event.type}
         </p>
       </div>
 

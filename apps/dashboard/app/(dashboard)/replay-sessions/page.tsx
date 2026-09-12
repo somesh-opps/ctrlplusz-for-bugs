@@ -1,10 +1,18 @@
+"use client"
+import { useEffect, useState } from "react"
+
+import { getCapsules } from "@/lib/api"
 import Link from "next/link"
 import { TopHeader } from "@/components/top-header"
 import { StatusDot } from "@/components/bug-badges"
-import { bugCapsules } from "@/lib/mock-data"
 import { PlaySquare } from "lucide-react"
 
 export default function ReplaySessionsPage() {
+  const [bugCapsules, setBugCapsules] = useState<any[]>([])
+  
+  useEffect(() => {
+    getCapsules().then(setBugCapsules).catch(console.error)
+  }, [])
   return (
     <>
       <TopHeader crumbs={[{ label: "Replay Sessions" }]} />
@@ -28,7 +36,7 @@ export default function ReplaySessionsPage() {
                   <span className="font-mono text-xs text-muted-foreground">{bug.id}</span>
                   <StatusDot status={bug.status} />
                 </div>
-                <span className="text-sm font-medium text-foreground">{bug.title}</span>
+                <span className="text-sm font-medium text-foreground">{(bug.error?.message || bug.id)}</span>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Session {bug.sessionId}</span>
                   <span>{bug.events.length} events</span>

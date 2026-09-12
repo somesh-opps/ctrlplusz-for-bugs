@@ -65,7 +65,9 @@ export interface Application {
   status: ApplicationStatus
   bugCount: number
   criticalCount: number
+  lastEventAt?: string
   lastEvent?: string
+  apiKey?: string
   applicationId: string
   sdkVersion: string
 }

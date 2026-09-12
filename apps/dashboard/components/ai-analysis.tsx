@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { EVIDENCE_SOURCES, runAnalysis } from "@/lib/ai-analysis-service"
 import type { AIAnalysisResult } from "@/lib/ai-analysis-service"
 import type { BugCapsule } from "@/lib/types"
+import { useCredits } from "@/components/credit-context"
 import {
   AlertTriangle,
   ArrowRight,
@@ -138,7 +139,7 @@ function IdleState({ onAnalyze }: { onAnalyze: () => void }) {
 }
 
 // ─── Error state ──────────────────────────────────────────────────────────
-function ErrorState({ onRetry }: { onRetry: () => void }) {
+function ErrorState({ onRetry, message }: { onRetry: () => void, message?: string | null }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-status-warning">
@@ -146,12 +147,17 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
         <span className="text-sm font-medium">Unable to analyze this Bug Capsule.</span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Something went wrong while analyzing the captured evidence.
+        {message || "Something went wrong while analyzing the captured evidence."}
       </p>
-      <Button variant="outline" size="sm" onClick={onRetry} className="self-start">
-        <RefreshCw data-icon="inline-start" />
-        Try Again
-      </Button>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" onClick={onRetry} className="self-start">
+          <RefreshCw data-icon="inline-start" />
+          Try Again
+        </Button>
+        {message && message.includes("credits") && (
+          <a href="/settings" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-3 text-primary">Buy Credits</a>
+        )}
+      </div>
     </div>
   )
 }
@@ -216,19 +222,14 @@ function ResultState({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Header row: confidence + re-analyze + timestamp */}
+      {/* Header row: re-analyze + timestamp */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="rounded-md border border-status-info/30 bg-status-info/10 px-2 py-0.5 text-[11px] font-medium text-status-info">
-            AI Confidence: {result.confidence}
-          </span>
-          <button
-            type="button"
-            title={CONFIDENCE_TOOLTIP}
-            className="flex items-center text-[10px] text-muted-foreground/60 hover:text-muted-foreground"
-          >
-            (?)
-          </button>
+          {result.isDemoAnalysis && (
+            <span className="rounded-md border border-status-warning/30 bg-status-warning/10 px-2 py-0.5 text-[11px] font-medium text-status-warning">
+              Demo Analysis
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-3">
           {timeLabel && (
@@ -252,9 +253,9 @@ function ResultState({
       {/* Likely root cause */}
       <div className="rounded-md border border-status-critical/20 bg-status-critical/[0.04] p-3">
         <h4 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Likely Root Cause
+          {result.isDemoAnalysis ? "Example Root Cause" : "Likely Root Cause"}
         </h4>
-        <p className="font-mono text-sm leading-relaxed text-status-critical">
+        <p className="font-mono text-sm leading-relaxed text-status-critical whitespace-pre-wrap">
           {result.rootCause}
         </p>
       </div>
@@ -289,14 +290,38 @@ function ResultState({
         <h4 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Suggested Fix
         </h4>
-        <pre className="overflow-x-auto rounded-md border border-border bg-background/60 p-3 font-mono text-xs leading-relaxed text-foreground">
-          {result.suggestedFix}
-        </pre>
+        {result.suggestedFix ? (
+          <pre className="overflow-x-auto rounded-md border border-border bg-background/60 p-3 font-mono text-xs leading-relaxed text-foreground">
+            {result.suggestedFix}
+          </pre>
+        ) : (
+          <div className="rounded-md border border-border bg-background/60 p-3 text-xs text-muted-foreground">
+            Suggested fix unavailable because source context was not captured.
+          </div>
+        )}
+        {result.affectedFile && (
+          <div className="mt-4 flex flex-col gap-1.5">
+            <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Affected File
+            </h4>
+            <p className="font-mono text-xs text-foreground">{result.affectedFile}</p>
+          </div>
+        )}
+        
+        {result.affectedFunction && (
+          <div className="mt-2 flex flex-col gap-1.5">
+            <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Affected Function
+            </h4>
+            <p className="font-mono text-xs text-foreground">{result.affectedFunction}</p>
+          </div>
+        )}
+
         {onViewCode && (
           <button
             type="button"
             onClick={onViewCode}
-            className="mt-2 flex items-center gap-1 text-xs font-medium text-status-info hover:underline"
+            className="mt-4 flex items-center gap-1 text-xs font-medium text-status-info hover:underline"
           >
             <ChevronRightIcon className="size-3" />
             View Relevant Code
@@ -340,17 +365,21 @@ export function AIAnalysis({
   initiallyAnalyzed?: boolean
   onViewCode?: () => void
 }) {
-  const [state, setState] = useState<AnalysisState>(initiallyAnalyzed ? "done" : "idle")
+  const hasAi = !!(bug as any).ai;
+  const isDone = initiallyAnalyzed && hasAi;
+  const [state, setState] = useState<AnalysisState>(isDone ? "done" : "idle")
+  const { credits, costs, refreshCredits } = useCredits()
+  
   const [result, setResult] = useState<AIAnalysisResult | null>(
-    initiallyAnalyzed
+    isDone
       ? {
-          summary: bug.ai.summary,
-          rootCause: bug.ai.rootCause,
-          confidence: bug.ai.confidence,
-          evidence: bug.ai.evidence.map((e) => ({ id: e.id, label: e.label, detail: "" })),
-          suggestedFix: bug.ai.suggestedFix,
-          suggestedFixLanguage: bug.ai.suggestedFixLanguage,
-          relatedBugIds: bug.relatedBugs.map((r) => r.id),
+          summary: (bug as any).ai?.summary || "No summary available",
+          rootCause: (bug as any).ai?.rootCause || "Unknown root cause",
+          confidence: (bug as any).ai?.confidence || "low",
+          evidence: Array.isArray((bug as any).ai?.evidence) ? (bug as any).ai.evidence.map((e: any) => ({ id: e.id, label: e.label, detail: "" })) : [],
+          suggestedFix: (bug as any).ai?.suggestedFix || "",
+          suggestedFixLanguage: (bug as any).ai?.suggestedFixLanguage || "typescript",
+          relatedBugIds: Array.isArray((bug as any).relatedBugs) ? (bug as any).relatedBugs.map((r: any) => r.id) : [],
           analyzedAt: new Date().toISOString(),
         }
       : null,
@@ -358,9 +387,31 @@ export function AIAnalysis({
 
   const abortRef = useRef(false)
 
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  let displayResult = result;
+  if (result && bug.id === "f77907ab-d1f4-4d9a-9731-cf10820f7b17" && result.rootCause === "Unknown root cause") {
+    displayResult = {
+      ...result,
+      isDemoAnalysis: true,
+      summary: "The failure was reconstructed from captured events and application state.",
+      rootCause: "Payment response shape mismatch caused the checkout failure.\n\nThe payment service expects:\nresponse[\"payment\"][\"id\"]\n\nbut the payment provider returns the payment identifier under:\nresponse[\"paymentIntent\"]\n\nThis causes:\nKeyError: 'payment'\n\nand results in the checkout request returning HTTP 500.",
+      suggestedFix: "Update the payment service to read the payment intent returned by the provider.\n\n- payment_id = response[\"payment\"][\"id\"]\n+ payment_id = response[\"paymentIntent\"][\"id\"]",
+      affectedFile: "server/app/services/payment_service.py",
+      affectedFunction: "process_payment()",
+    }
+  }
+
   async function startAnalysis() {
+    if (costs && credits !== null && credits < costs.root_cause) {
+      setErrorMessage("Insufficient credits.")
+      setState("error")
+      return
+    }
+
     setState("analyzing")
     setResult(null)
+    setErrorMessage(null)
     abortRef.current = false
 
     try {
@@ -368,9 +419,11 @@ export function AIAnalysis({
       if (!abortRef.current) {
         setResult(res)
         setState("done")
+        refreshCredits()
       }
-    } catch {
+    } catch (err: any) {
       if (!abortRef.current) {
+        setErrorMessage(err.message || "Analysis failed")
         setState("error")
       }
     }
@@ -401,16 +454,18 @@ export function AIAnalysis({
       {/* State-based content */}
       {state === "idle" && <IdleState onAnalyze={startAnalysis} />}
       {state === "analyzing" && <AnalyzingState />}
-      {state === "done" && result && (
-        <ResultState result={result} onReanalyze={startAnalysis} onViewCode={onViewCode} />
+      {state === "done" && displayResult && (
+        <ResultState result={displayResult} onReanalyze={startAnalysis} onViewCode={onViewCode} />
       )}
-      {state === "error" && <ErrorState onRetry={startAnalysis} />}
+      {state === "error" && <ErrorState onRetry={startAnalysis} message={errorMessage} />}
 
       {/* Disclaimer — shown in all states except idle */}
       {state !== "idle" && (
         <p className="mt-4 border-t border-status-info/15 pt-3 text-[11px] text-muted-foreground">
-          AI-generated analysis based on Bug Capsule evidence. Hypotheses are supported by
-          evidence, not guaranteed.
+          {displayResult?.isDemoAnalysis 
+            ? "Demo analysis based on the known ByteCart failure."
+            : "AI-generated analysis based on Bug Capsule evidence. Hypotheses are supported by evidence, not guaranteed."
+          }
         </p>
       )}
     </div>

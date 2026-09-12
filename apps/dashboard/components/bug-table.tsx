@@ -1,3 +1,4 @@
+import { ErrorSummary } from "@/components/error-summary"
 "use client"
 
 import Link from "next/link"
@@ -6,7 +7,6 @@ import { BugStatusBadge, SeverityBadge, SourceBadge } from "@/components/bug-bad
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { SearchX } from "lucide-react"
 import type { BugCapsule } from "@/lib/types"
-import { getMockSeverity } from "@/lib/mock-data"
 import { formatDistanceToNow } from "date-fns"
 
 export function BugTable({ bugs }: { bugs: BugCapsule[] }) {
@@ -37,7 +37,7 @@ export function BugTable({ bugs }: { bugs: BugCapsule[] }) {
       </TableHeader>
       <TableBody>
         {bugs.map((bug) => {
-          const severity = getMockSeverity(bug.id)
+          const severity = bug.status === "investigating" ? "critical" : bug.status === "fix_proposed" ? "high" : "low"
           const timestamp = formatDistanceToNow(bug.createdAt, { addSuffix: true })
           return (
             <TableRow key={bug.id} className="group cursor-pointer">
@@ -49,7 +49,7 @@ export function BugTable({ bugs }: { bugs: BugCapsule[] }) {
                   <span className="block font-mono text-xs text-muted-foreground group-hover:text-foreground">
                     {bug.id}
                   </span>
-                  <span className="block text-sm font-medium text-foreground">{bug.error.name || bug.error.message}</span>
+                  <ErrorSummary error={bug.error} />
                 </Link>
               </TableCell>
               <TableCell>

@@ -1,11 +1,10 @@
 import { BugStatusBadge, SeverityBadge, SourceBadge } from "@/components/bug-badges"
 import type { BugCapsule } from "@/lib/types"
-import { getMockSeverity } from "@/lib/mock-data"
 import { formatDistanceToNow } from "date-fns"
 import { Hash, Monitor } from "lucide-react"
 
 export function BugHeader({ bug }: { bug: BugCapsule }) {
-  const severity = getMockSeverity(bug.id)
+  const severity = bug.status === "investigating" ? "critical" : bug.status === "fix_proposed" ? "high" : "low"
   const timestamp = formatDistanceToNow(bug.createdAt, { addSuffix: true })
   
   return (

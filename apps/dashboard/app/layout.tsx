@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter, JetBrains_Mono } from 'next/font/google'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { CreditProvider } from '@/components/credit-context'
 import './globals.css'
 
 const _inter = Inter({ subsets: ['latin'], variable: '--font-sans' })
@@ -11,7 +12,6 @@ export const metadata: Metadata = {
   title: 'Bug Replay — Developer Intelligence',
   description:
     'AI-powered failure-intelligence platform for software developers. Detect, understand, replay, fix, and verify bugs.',
-  generator: 'v0.app',
   icons: {
     icon: [
       {
@@ -45,7 +45,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`dark bg-background ${_inter.variable} ${_jetbrainsMono.variable}`}>
       <body className="antialiased font-sans">
-        <TooltipProvider delay={200}>{children}</TooltipProvider>
+        <CreditProvider>
+          <TooltipProvider delay={200}>{children}</TooltipProvider>
+        </CreditProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

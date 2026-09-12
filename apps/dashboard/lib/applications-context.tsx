@@ -1,86 +1,111 @@
 "use client"
 
-import React, { createContext, useContext, useState, ReactNode } from "react"
-import { Application } from "./types"
+import React, { createContext, useContext, useState, ReactNode, useEffect } from "react"
+import { Application, ApplicationEnvironment } from "./types"
+import { authFetch } from "./api"
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+import { toast } from "sonner"
 
 interface ApplicationsContextType {
   applications: Application[]
-  addApplication: (app: Omit<Application, "id" | "bugCount" | "criticalCount" | "status" | "applicationId" | "sdkVersion">) => void
-  editApplication: (id: string, updates: Partial<Application>) => void
-  removeApplication: (id: string) => void
+  loading: boolean
+  addApplication: (app: { name: string; url: string; environment: ApplicationEnvironment; description?: string }) => Promise<Application | null>
+  editApplication: (id: string, updates: Partial<Application>) => Promise<void>
+  removeApplication: (id: string) => Promise<void>
+  refreshApplications: () => Promise<void>
 }
-
-const mockApplications: Application[] = [
-  {
-    id: "payflow",
-    name: "PayFlow",
-    description: "Payment and checkout application",
-    url: "https://payflow-demo.vercel.app",
-    environment: "production",
-    status: "connected",
-    bugCount: 8,
-    criticalCount: 2,
-    lastEvent: "2 minutes ago",
-    applicationId: "app_payflow_8f32",
-    sdkVersion: "0.1.0"
-  },
-  {
-    id: "taskboard",
-    name: "TaskBoard",
-    description: "Team task management application",
-    url: "https://taskboard-demo.vercel.app",
-    environment: "staging",
-    status: "connected",
-    bugCount: 4,
-    criticalCount: 1,
-    lastEvent: "18 minutes ago",
-    applicationId: "app_taskboard_21ac",
-    sdkVersion: "0.1.0"
-  },
-  {
-    id: "devcart",
-    name: "DevCart",
-    description: "Development e-commerce application",
-    url: "http://localhost:3000",
-    environment: "development",
-    status: "setup_required",
-    bugCount: 2,
-    criticalCount: 1,
-    lastEvent: "1 hour ago",
-    applicationId: "app_devcart_93bd",
-    sdkVersion: "Not connected"
-  }
-]
 
 const ApplicationsContext = createContext<ApplicationsContextType | undefined>(undefined)
 
 export function ApplicationsProvider({ children }: { children: ReactNode }) {
-  const [applications, setApplications] = useState<Application[]>(mockApplications)
+  const [applications, setApplications] = useState<Application[]>([])
+  const [loading, setLoading] = useState(true)
 
-  const addApplication = (appInfo: Omit<Application, "id" | "bugCount" | "criticalCount" | "status" | "applicationId" | "sdkVersion">) => {
-    const newApp: Application = {
-      ...appInfo,
-      id: appInfo.name.toLowerCase().replace(/[^a-z0-9]/g, "-"),
-      status: "setup_required",
-      bugCount: 0,
-      criticalCount: 0,
-      applicationId: `app_${appInfo.name.toLowerCase().replace(/[^a-z0-9]/g, "")}_${Math.random().toString(36).substring(2, 6)}`,
-      sdkVersion: "Not connected",
-      lastEvent: "Just now"
+  const fetchApplications = async () => {
+    try {
+      setLoading(true)
+      const res = await authFetch(`${API_BASE}/api/applications/`)
+      if (res.ok) {
+        const data = await res.json()
+        setApplications(data.applications || [])
+      }
+    } catch (e) {
+      console.error("Failed to fetch applications", e)
+    } finally {
+      setLoading(false)
     }
-    setApplications(prev => [newApp, ...prev])
   }
 
-  const editApplication = (id: string, updates: Partial<Application>) => {
-    setApplications(prev => prev.map(app => (app.id === id ? { ...app, ...updates } : app)))
+  useEffect(() => {
+    fetchApplications()
+  }, [])
+
+  const addApplication = async (appInfo: { name: string; url: string; environment: ApplicationEnvironment; description?: string }) => {
+    try {
+      const res = await authFetch(`${API_BASE}/api/applications/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(appInfo)
+      })
+      if (!res.ok) {
+        const err = await res.json()
+                let errMsg = "Failed to create application"
+        if (err.detail && Array.isArray(err.detail)) {
+          errMsg = err.detail.map((e: any) => `${e.loc.join('.')}: ${e.msg}`).join(', ')
+        } else if (err.detail && typeof err.detail === 'string') {
+          errMsg = err.detail
+        } else if (err.error) {
+          errMsg = err.error
+        }
+        toast.error(errMsg)
+        return null
+      }
+      const data = await res.json()
+      setApplications(prev => [data.application, ...prev])
+      return data.application
+    } catch (e) {
+      toast.error("Network error creating application")
+      return null
+    }
   }
 
-  const removeApplication = (id: string) => {
-    setApplications(prev => prev.filter(app => app.id !== id))
+  const editApplication = async (id: string, updates: Partial<Application>) => {
+    try {
+      const res = await authFetch(`${API_BASE}/api/applications/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setApplications(prev => prev.map(app => (app.id === id ? data.application : app)))
+        toast.success("Application updated")
+      } else {
+        toast.error("Failed to update application")
+      }
+    } catch (e) {
+      toast.error("Network error updating application")
+    }
+  }
+
+  const removeApplication = async (id: string) => {
+    try {
+      const res = await authFetch(`${API_BASE}/api/applications/${id}`, {
+        method: "DELETE"
+      })
+      if (res.ok) {
+        setApplications(prev => prev.filter(app => app.id !== id))
+        toast.success("Application deleted")
+      } else {
+        toast.error("Failed to delete application")
+      }
+    } catch (e) {
+      toast.error("Network error deleting application")
+    }
   }
 
   return (
-    <ApplicationsContext.Provider value={{ applications, addApplication, editApplication, removeApplication }}>
+    <ApplicationsContext.Provider value={{ applications, loading, addApplication, editApplication, removeApplication, refreshApplications: fetchApplications }}>
       {children}
     </ApplicationsContext.Provider>
   )

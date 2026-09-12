@@ -20,7 +20,17 @@
     <button class="btn-primary" id="btn-add">🛒 Add to Cart</button>
     <button class="btn-primary" id="btn-checkout">💳 Checkout</button>
     <button class="btn-primary" id="btn-fetch">🌐 Make Fetch Request</button>
-    <button class="btn-danger"  id="btn-error">💥 Trigger Error</button>
+        <h3>🚨 ERROR SIMULATOR</h3>
+    <p>These buttons intentionally generate different failures so we can demonstrate the SDK.</p>
+    <button class="btn-danger" id="btn-type-error">TypeError</button>
+    <button class="btn-danger" id="btn-ref-error">ReferenceError</button>
+    <button class="btn-danger" id="btn-range-error">RangeError</button>
+    <button class="btn-danger" id="btn-promise-reject">Promise Rejection</button>
+    <button class="btn-danger" id="btn-network-error">Network Error</button>
+    <button class="btn-danger" id="btn-http-500">HTTP 500</button>
+    <button class="btn-danger" id="btn-null-access">Null Access</button>
+    <button class="btn-danger" id="btn-error">Checkout Failure</button>
+
     <div id="log">Waiting for events…</div>
 
     <script type="module">
@@ -31,7 +41,7 @@
 
       // ── 1. Initialize SDK ──────────────────────────────────────────────
       const bugReplay = new BugReplay({
-        endpoint: 'http://localhost:3000/api',
+        endpoint: 'http://localhost:8000/api',
         apiKey: 'demo-key',
         appVersion: '1.0.0',
         debug: true,
@@ -73,10 +83,70 @@
         }
       });
 
-      // ── 6. Intentional Error ───────────────────────────────────────────
+      // ── 6. Error Simulator ─────────────────────────────────────────────
+      document.getElementById('btn-type-error').addEventListener('click', () => {
+        append('💥 Throwing TypeError…');
+        setTimeout(() => {
+          const num = 123;
+          num.toUpperCase();
+        }, 0);
+      });
+
+      document.getElementById('btn-ref-error').addEventListener('click', () => {
+        append('💥 Throwing ReferenceError…');
+        setTimeout(() => {
+          console.log(userSessionData); // userSessionData is not defined
+        }, 0);
+      });
+
+      document.getElementById('btn-range-error').addEventListener('click', () => {
+        append('💥 Throwing RangeError…');
+        setTimeout(() => {
+          new Array(-1);
+        }, 0);
+      });
+
+      document.getElementById('btn-promise-reject').addEventListener('click', () => {
+        append('💥 Unhandled Promise Rejection…');
+        const err = new Error('Payment promise rejected unexpectedly');
+        err.name = 'UnhandledPromiseRejection';
+        Promise.reject(err);
+      });
+
+      document.getElementById('btn-network-error').addEventListener('click', () => {
+        append('💥 Network Error (fetch to invalid domain)…');
+        fetch('http://invalid-domain-that-does-not-exist.local/api/payment').catch(e => {
+            const err = new Error('Failed to fetch /api/payment');
+            err.name = 'NetworkError';
+            setTimeout(() => { throw err; }, 0);
+        });
+      });
+
+      document.getElementById('btn-http-500').addEventListener('click', () => {
+        append('💥 HTTP 500 Error…');
+        fetch('http://localhost:8000/api/capsules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{"invalid": "data"}'
+        }).then(res => {
+          if (!res.ok) {
+             const err = new Error('Payment API returned an internal server error');
+             err.name = 'HTTP 500';
+             throw err;
+          }
+        });
+      });
+
+      document.getElementById('btn-null-access').addEventListener('click', () => {
+        append('💥 Null Access Error…');
+        setTimeout(() => {
+          const config = null;
+          console.log(config.paymentMethod);
+        }, 0);
+      });
+
       document.getElementById('btn-error').addEventListener('click', () => {
-        append('💥 Throwing intentional error…');
-        // SDK auto-captures this via window 'error'
+        append('💥 Throwing intentional checkout failure…');
         setTimeout(() => {
           throw new Error('Demo: Intentional checkout failure at step 3');
         }, 0);

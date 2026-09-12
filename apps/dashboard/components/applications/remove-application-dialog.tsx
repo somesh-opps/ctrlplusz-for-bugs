@@ -13,21 +13,19 @@ export function RemoveApplicationDialog({ open, onOpenChange, application, navig
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
 
-  const handleRemove = () => {
+  const handleRemove = async () => {
     setLoading(true)
+    await removeApplication(application.id)
+    setLoading(false)
+    setSuccess(true)
+    
     setTimeout(() => {
-      removeApplication(application.id)
-      setLoading(false)
-      setSuccess(true)
-      
-      setTimeout(() => {
-        setSuccess(false)
-        onOpenChange(false)
-        if (navigateHome) {
-          router.push("/applications")
-        }
-      }, 1000)
-    }, 800)
+      setSuccess(false)
+      onOpenChange(false)
+      if (navigateHome) {
+        router.push("/applications")
+      }
+    }, 1000)
   }
 
   return (

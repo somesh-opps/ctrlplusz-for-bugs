@@ -1,6 +1,17 @@
 import type { AIAnalysis } from "@/lib/types"
 
-export function BugSummary({ ai }: { ai: AIAnalysis }) {
+export function BugSummary({ ai }: { ai: AIAnalysis | null | undefined }) {
+  if (!ai) {
+    return (
+      <div className="rounded-lg border border-border bg-card p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-foreground">Failure Summary</h3>
+        </div>
+        <p className="text-sm leading-relaxed text-muted-foreground">AI analysis not available yet</p>
+      </div>
+    )
+  }
+
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">

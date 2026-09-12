@@ -1,6 +1,9 @@
 "use client"
 
+"use client"
+
 import { useParams, useRouter } from "next/navigation"
+import { useState, useEffect } from "react"
 import { TopHeader } from "@/components/top-header"
 import { useApplications } from "@/lib/applications-context"
 import { Button } from "@/components/ui/button"
@@ -9,10 +12,14 @@ import { ApplicationMenu } from "@/components/applications/application-menu"
 import { StatCard } from "@/components/stat-card"
 import { SDKConnection } from "@/components/applications/sdk-connection"
 import { RecentBugsTable } from "@/components/recent-bugs-table"
-import { bugCapsules } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 export default function ApplicationDetailPage() {
+  const [bugCapsules, setBugCapsules] = useState<any[]>([])
+  useEffect(() => {
+    import("@/lib/api").then(m => m.getCapsules().then(setBugCapsules).catch(console.error))
+  }, [])
+
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const { applications } = useApplications()
@@ -34,10 +41,10 @@ export default function ApplicationDetailPage() {
   }
 
   // Filter mock bugs related to this application (mocking this with environment match for now)
-  const appBugs = bugCapsules.filter(bug => bug.source === application.environment)
-  const criticalBugs = appBugs.filter(b => b.severity === "critical").length
-  const proposedBugs = appBugs.filter(b => b.status === "fix_proposed").length
-  const verifiedBugs = appBugs.filter(b => b.status === "verified").length
+  const appBugs = bugCapsules.filter((bug: any) => bug.source === application.environment)
+  const criticalBugs = appBugs.filter((b: any) => b.status === "investigating").length
+  const proposedBugs = appBugs.filter((b: any) => b.status === "fix_proposed").length
+  const verifiedBugs = appBugs.filter((b: any) => b.status === "verified").length
 
   return (
     <>

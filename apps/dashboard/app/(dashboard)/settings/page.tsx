@@ -1,19 +1,29 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { TopHeader } from "@/components/top-header"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { CloudOff, RefreshCw, Sparkles } from "lucide-react"
+import { BillingSettings } from "@/components/billing-settings"
 
 export default function SettingsPage() {
   const [checking, setChecking] = useState(false)
-  const [backendDown, setBackendDown] = useState(true)
+  const [backendDown, setBackendDown] = useState(false)
 
-  function handleCheck() {
+  async function handleCheck() {
     setChecking(true)
-    setTimeout(() => setChecking(false), 1000)
+    try {
+      const { healthCheck } = await import("@/lib/api")
+      const isUp = await healthCheck()
+      setBackendDown(!isUp)
+    } catch (e) {
+      setBackendDown(true)
+    }
+    setChecking(false)
   }
+
+  useEffect(() => { handleCheck() }, [])
 
   return (
     <>
@@ -25,6 +35,8 @@ export default function SettingsPage() {
             <p className="mt-1 text-sm text-muted-foreground">Workspace, data source, and demo configuration.</p>
           </div>
 
+          <BillingSettings />
+
           <div className="rounded-lg border border-border bg-card p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -34,8 +46,8 @@ export default function SettingsPage() {
                   <p className="text-xs text-muted-foreground">Preload realistic Bug Capsules for demonstration.</p>
                 </div>
               </div>
-              <span className="rounded-md border border-status-info/30 bg-status-info/10 px-2 py-1 text-xs font-medium text-status-info">
-                Enabled
+              <span className="rounded-md border border-muted bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                Disabled
               </span>
             </div>
           </div>
@@ -54,7 +66,7 @@ export default function SettingsPage() {
                 <CloudOff />
                 <AlertTitle>Unable to load live data.</AlertTitle>
                 <AlertDescription className="flex flex-col gap-1.5">
-                  <span>The live API could not be reached. The dashboard is currently running on mock data.</span>
+                  <span>The live API could not be reached. Please check if the backend is running.</span>
                   <Button
                     variant="link"
                     size="sm"
@@ -66,7 +78,7 @@ export default function SettingsPage() {
                 </AlertDescription>
               </Alert>
             ) : (
-              <p className="text-sm text-status-success">Connected — serving demo data by design.</p>
+              <p className="text-sm text-status-success">Connected — serving live data from the backend.</p>
             )}
           </div>
         </div>

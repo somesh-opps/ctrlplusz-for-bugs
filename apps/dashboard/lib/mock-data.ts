@@ -14,12 +14,12 @@ export const bugCapsules: BugCapsule[] = [
       stack: `at processPayment (payment.js:42:18)\nat handlePayment (payment.js:67:12)\nat onClick (Payment.tsx:31:9)\nat HTMLUnknownElement.callCallback (react-dom.development.js:4164:14)\nat Object.invokeGuardedCallbackDev (react-dom.development.js:4213:16)`,
     },
     events: [
-      { id: "e1", type: "page_open", timestamp: 1694434891000, label: "Page Open", detail: "/payment" },
-      { id: "e2", type: "input", timestamp: 1694434895000, label: "User Input", detail: "Amount entered: ₹500" },
-      { id: "e3", type: "click", timestamp: 1694434898000, label: "Click", detail: "Pay Now" },
-      { id: "e4", type: "network", timestamp: 1694434899000, label: "Network Request", detail: "POST /payment" },
-      { id: "e5", type: "network_error", timestamp: 1694434900000, label: "Network Error", detail: "HTTP 500" },
-      { id: "e6", type: "js_error", timestamp: 1694434900000, label: "JavaScript Error", detail: "TypeError: paymentAmount is undefined" },
+      ({ id: "e1", type: "navigation", timestamp: 1694434891000, label: "Page Open", detail: "/payment" } as any),
+      ({ id: "e2", type: "custom", timestamp: 1694434895000, label: "User Input", detail: "Amount entered: ₹500" } as any),
+      ({ id: "e3", type: "click", timestamp: 1694434898000, label: "Click", detail: "Pay Now" } as any),
+      ({ id: "e4", type: "network", timestamp: 1694434899000, label: "Network Request", detail: "POST /payment" } as any),
+      ({ id: "e5", type: "error", timestamp: 1694434900000, label: "Network Error", detail: "HTTP 500" } as any),
+      ({ id: "e6", type: "error", timestamp: 1694434900000, label: "JavaScript Error", detail: "TypeError: paymentAmount is undefined" } as any),
     ],
     network: [
       {
@@ -84,7 +84,7 @@ export const bugCapsules: BugCapsule[] = [
       message: "Request to /auth/login timed out after 30000ms",
     },
     events: [
-      { id: "e1", type: "page_open", timestamp: 1694434911000, label: "Page Open", detail: "/login" },
+      ({ id: "e1", type: "navigation", timestamp: 1694434911000, label: "Page Open", detail: "/login" } as any),
     ],
     network: [
       { method: "POST", url: "/auth/login", status: 504, duration: 30000, timestamp: 1694434911000, sessionId: "#82918" }
@@ -135,7 +135,7 @@ export const bugCapsules: BugCapsule[] = [
       message: "Cannot read properties of undefined (reading 'name')",
     },
     events: [
-      { id: "e1", type: "page_open", timestamp: 1694434921000, label: "Page Open", detail: "/dashboard" },
+      ({ id: "e1", type: "navigation", timestamp: 1694434921000, label: "Page Open", detail: "/dashboard" } as any),
     ],
     network: [],
     state: {},

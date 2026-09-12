@@ -34,7 +34,7 @@ export function SDKConnection({ application }: { application: Application }) {
             
             <div>
               <p className="text-xs text-muted-foreground">Application ID</p>
-              <p className="mt-1 font-mono text-xs text-foreground">{application.applicationId}</p>
+              <p className="mt-1 font-mono text-xs text-foreground">{application.id}</p>
             </div>
 
             {isConnected && (
@@ -49,7 +49,7 @@ export function SDKConnection({ application }: { application: Application }) {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Last Event</p>
-                  <p className="mt-1 text-sm text-foreground">{application.lastEvent}</p>
+                  <p className="mt-1 text-sm text-foreground">{application.lastEventAt ? new Date(application.lastEventAt).toLocaleDateString() : "Never"}</p>
                 </div>
               </>
             )}

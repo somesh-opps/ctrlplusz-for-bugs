@@ -1,3 +1,6 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+  - 'sdk'
+allowBuilds:
+  esbuild: set this to true or false

@@ -1,8 +1,8 @@
+import { ErrorSummary } from "@/components/error-summary"
 import Link from "next/link"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { SeverityBadge, SourceBadge, StatusDot } from "@/components/bug-badges"
 import type { BugCapsule } from "@/lib/types"
-import { getMockSeverity } from "@/lib/mock-data"
 import { formatDistanceToNow } from "date-fns"
 
 export function RecentBugsTable({ bugs }: { bugs: BugCapsule[] }) {
@@ -20,7 +20,7 @@ export function RecentBugsTable({ bugs }: { bugs: BugCapsule[] }) {
       </TableHeader>
       <TableBody>
         {bugs.map((bug) => {
-          const severity = getMockSeverity(bug.id)
+          const severity = bug.status === "investigating" ? "critical" : bug.status === "fix_proposed" ? "high" : "low"
           const timestamp = formatDistanceToNow(bug.createdAt, { addSuffix: true })
           return (
             <TableRow key={bug.id} className="cursor-pointer">
@@ -30,7 +30,7 @@ export function RecentBugsTable({ bugs }: { bugs: BugCapsule[] }) {
               <TableCell>
                 <Link href={`/bugs/${bug.id}`} className="block">
                   <span className="block font-mono text-xs text-muted-foreground">{bug.id}</span>
-                  <span className="block text-sm font-medium text-foreground">{bug.error.name || bug.error.message}</span>
+                  <ErrorSummary error={bug.error} />
                 </Link>
               </TableCell>
               <TableCell>

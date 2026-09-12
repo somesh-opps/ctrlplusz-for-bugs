@@ -2,7 +2,7 @@ import time
 import uuid
 from enum import Enum
 from typing import Any, Dict, List, Optional, Union
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, Extra
 
 
 class SourceType(str, Enum):
@@ -11,17 +11,18 @@ class SourceType(str, Enum):
 
 
 class CapsuleStatus(str, Enum):
-    DETECTED = "Detected"
-    INVESTIGATING = "Investigating"
-    FIX_PROPOSED = "Fix Proposed"
-    FIXED = "Fixed"
-    VERIFIED = "Verified"
+    DETECTED = "detected"
+    INVESTIGATING = "investigating"
+    FIX_PROPOSED = "fix_proposed"
+    FIXED = "fixed"
+    VERIFIED = "verified"
 
 
 class ErrorInfo(BaseModel):
-    name: Optional[str] = None
+    name: str
     message: str
     stack: Optional[str] = None
+    # Keep existing optional fields for backward compatibility with backend
     code: Optional[Union[str, int]] = None
     file: Optional[str] = None
     line: Optional[int] = None
@@ -29,10 +30,15 @@ class ErrorInfo(BaseModel):
 
 
 class Event(BaseModel):
+    # BugEvent from TS might have different fields, but let's allow arbitrary for now or match TS
     timestamp: int = Field(default_factory=lambda: int(time.time() * 1000))
     type: str
-    source: str
-    data: Dict[str, Any] = Field(default_factory=dict)
+    sessionId: Optional[str] = None
+    payload: Optional[Dict[str, Any]] = None
+    source: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+    class Config:
+        extra = "allow"
 
 
 class NetworkEvent(BaseModel):
@@ -40,7 +46,9 @@ class NetworkEvent(BaseModel):
     method: str
     url: str
     status: Optional[int] = None
-    duration: Optional[float] = None
+    duration: float
+    sessionId: str
+    # Keep old fields optional
     requestMetadata: Dict[str, Any] = Field(default_factory=dict)
     responseMetadata: Dict[str, Any] = Field(default_factory=dict)
 
@@ -51,26 +59,29 @@ class GitContext(BaseModel):
     commit: Optional[str] = None
     changedFiles: List[str] = Field(default_factory=list)
     author: Optional[str] = None
+    class Config:
+        extra = "allow"
 
 
 class EnvironmentInfo(BaseModel):
+    userAgent: str
+    platform: str
+    appVersion: str
+    url: str
+    referrer: str
+    screenWidth: int
+    screenHeight: int
+    language: str
+    timezone: str
+    # Keep old fields optional
     os: Optional[str] = None
     osVersion: Optional[str] = None
     runtime: Optional[str] = None
     runtimeVersion: Optional[str] = None
     browser: Optional[str] = None
     browserVersion: Optional[str] = None
-    appVersion: Optional[str] = None
     device: Optional[str] = None
     envVars: Dict[str, Any] = Field(default_factory=dict)
-
-
-class ApplicationState(BaseModel):
-    route: Optional[str] = None
-    page: Optional[str] = None
-    component: Optional[str] = None
-    stateData: Dict[str, Any] = Field(default_factory=dict)
-    userMetadata: Dict[str, Any] = Field(default_factory=dict)
 
 
 class AIAnalysis(BaseModel):
@@ -82,42 +93,63 @@ class AIAnalysis(BaseModel):
 
 
 class BugCapsuleCreate(BaseModel):
-    id: Optional[str] = None
-    timestamp: Optional[int] = None
+    id: str
+    createdAt: int
+    sessionId: str
     source: SourceType
     status: CapsuleStatus = CapsuleStatus.DETECTED
-    error: Optional[ErrorInfo] = None
+    error: ErrorInfo
     events: List[Event] = Field(default_factory=list)
-    state: Optional[ApplicationState] = None
+    state: Optional[Dict[str, Any]] = None
     network: List[NetworkEvent] = Field(default_factory=list)
-    environment: Optional[EnvironmentInfo] = None
-    gitContext: Optional[GitContext] = None
-    aiAnalysis: Optional[AIAnalysis] = None
-
+    environment: EnvironmentInfo
+    workspaceId: Optional[str] = None
+    applicationId: Optional[str] = None
+    
+    codeContext: Optional[Any] = None
+    gitContext: Optional[Any] = None
+    ai: Optional[Any] = None
+    
+    # old fields for compatibility
+    timestamp: Optional[int] = None
+    aiAnalysis: Optional[Any] = None
 
 class BugCapsuleUpdate(BaseModel):
     status: Optional[CapsuleStatus] = None
-    aiAnalysis: Optional[AIAnalysis] = None
+    ai: Optional[Any] = None
     error: Optional[ErrorInfo] = None
     events: Optional[List[Event]] = None
-    state: Optional[ApplicationState] = None
+    state: Optional[Dict[str, Any]] = None
     network: Optional[List[NetworkEvent]] = None
     environment: Optional[EnvironmentInfo] = None
-    gitContext: Optional[GitContext] = None
+    codeContext: Optional[Any] = None
+    gitContext: Optional[Any] = None
+    
+    # old fields
+    aiAnalysis: Optional[Any] = None
 
 
 class BugCapsule(BaseModel):
     id: str
-    timestamp: int
+    createdAt: int
+    sessionId: str
     source: SourceType
     status: CapsuleStatus
-    error: Optional[ErrorInfo] = None
+    error: ErrorInfo
     events: List[Event] = Field(default_factory=list)
-    state: Optional[ApplicationState] = None
+    state: Optional[Dict[str, Any]] = None
     network: List[NetworkEvent] = Field(default_factory=list)
-    environment: Optional[EnvironmentInfo] = None
-    gitContext: Optional[GitContext] = None
-    aiAnalysis: Optional[AIAnalysis] = None
+    environment: EnvironmentInfo
+    workspaceId: Optional[str] = None
+    applicationId: Optional[str] = None
+    
+    codeContext: Optional[Any] = None
+    gitContext: Optional[Any] = None
+    ai: Optional[Any] = None
+
+    # old fields for compatibility
+    timestamp: Optional[int] = None
+    aiAnalysis: Optional[Any] = None
 
 
 class CapsuleDetailResponse(BaseModel):
@@ -133,7 +165,7 @@ class CapsuleListResponse(BaseModel):
 
 class ReplayRepresentation(BaseModel):
     events: List[Event] = Field(default_factory=list)
-    state: Optional[ApplicationState] = None
+    state: Optional[Dict[str, Any]] = None
     environment: Optional[EnvironmentInfo] = None
 
 
@@ -177,3 +209,166 @@ class CompareResponse(BaseModel):
 class GenericResponse(BaseModel):
     success: bool = True
     message: str
+
+# --- Subscription & Identity Models (Phase 1) ---
+
+class User(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    email: Optional[str] = None
+    name: Optional[str] = None
+    createdAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+    updatedAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+
+class Workspace(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    ownerId: str
+    createdAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+    updatedAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+
+class Entitlements(BaseModel):
+    sessions: int
+    capsules: int
+    aiAnalyses: int
+    retentionDays: int
+    fullReplay: bool = False
+    aiAnalysis: bool = False
+    apiAccess: bool = False
+    teamCollaboration: bool = False
+
+class Plan(BaseModel):
+    id: str
+    name: str
+    description: str
+    price: int
+    currencyOrAsset: str
+    durationDays: int
+    features: List[str] = Field(default_factory=list)
+    entitlements: Entitlements
+    active: bool = True
+    createdAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+    updatedAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+
+class SubscriptionStatus(str, Enum):
+    PENDING = "pending"
+    ACTIVE = "active"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+
+class Subscription(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    workspaceId: str
+    planId: str
+    status: SubscriptionStatus
+    startedAt: Optional[int] = None
+    expiresAt: Optional[int] = None
+    createdAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+    updatedAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+
+class SubscriptionResponse(BaseModel):
+    success: bool = True
+    subscription: Optional[Subscription]
+    plan: Optional[Plan]
+    entitlements: Optional[Entitlements]
+
+class PlanListResponse(BaseModel):
+    success: bool = True
+    plans: List[Plan]
+
+class PaymentStatus(str, Enum):
+    PENDING = "pending"
+    VERIFIED = "verified"
+    FAILED = "failed"
+    DUPLICATE = "duplicate"
+
+class PaymentRecord(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    paymentId: str
+    workspaceId: str
+    packId: str
+    transactionId: str
+    walletAddress: str
+    receiverAddress: str
+    network: str
+    assetId: str
+    amount: int
+    status: PaymentStatus
+    verifiedAt: Optional[int] = None
+    createdAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+    
+class CreditWallet(BaseModel):
+    userId: str
+    balance: int = 0
+    createdAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+    updatedAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+
+class CreditTransactionType(str, Enum):
+    PURCHASE = "purchase"
+    AI_USAGE = "ai_usage"
+    REFUND = "refund"
+    ADMIN_GRANT = "admin_grant"
+
+class CreditTransaction(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    userId: str
+    type: CreditTransactionType
+    amount: int
+    balanceAfter: int
+    referenceId: str
+    description: str
+    createdAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+
+class CreditPack(BaseModel):
+    id: str
+    credits: int
+    price: int
+
+class PaymentVerifyRequest(BaseModel):
+    transactionId: str
+    packId: str
+    walletAddress: str
+
+
+
+class ApplicationEnvironment(str, Enum):
+    DEVELOPMENT = "development"
+    STAGING = "staging"
+    PRODUCTION = "production"
+
+class ApplicationStatus(str, Enum):
+    SETUP_REQUIRED = "setup_required"
+    CONNECTED = "connected"
+
+class Application(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    workspaceId: str
+    name: str
+    url: str
+    environment: ApplicationEnvironment
+    description: Optional[str] = None
+    apiKey: str
+    status: ApplicationStatus = ApplicationStatus.SETUP_REQUIRED
+    lastEventAt: Optional[int] = None
+    createdAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+    updatedAt: int = Field(default_factory=lambda: int(time.time() * 1000))
+
+class ApplicationCreate(BaseModel):
+    name: str
+    url: str
+    environment: ApplicationEnvironment
+    description: Optional[str] = None
+
+class ApplicationUpdate(BaseModel):
+    name: Optional[str] = None
+    url: Optional[str] = None
+    environment: Optional[ApplicationEnvironment] = None
+    description: Optional[str] = None
+
+class ApplicationListResponse(BaseModel):
+    success: bool = True
+    count: int
+    applications: List[Application]
+
+class ApplicationDetailResponse(BaseModel):
+    success: bool = True
+    application: Application

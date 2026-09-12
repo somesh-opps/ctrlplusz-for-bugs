@@ -1,11 +1,19 @@
+"use client"
+import { useEffect, useState } from "react"
+
+import { getCapsules } from "@/lib/api"
 import { TopHeader } from "@/components/top-header"
 import { RelatedBugs } from "@/components/related-bugs"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { bugCapsules, getMockRelatedBugs } from "@/lib/mock-data"
 import { Link2 } from "lucide-react"
 
 export default function RelatedBugsPage() {
-  const withRelations = bugCapsules.filter((b) => getMockRelatedBugs(b.id).length > 0)
+  const [bugCapsules, setBugCapsules] = useState<any[]>([])
+  
+  useEffect(() => {
+    getCapsules().then(setBugCapsules).catch(console.error)
+  }, [])
+  const withRelations = bugCapsules.filter((b) => false)
 
   return (
     <>
@@ -37,8 +45,8 @@ export default function RelatedBugsPage() {
                   currentId={bug.id}
                   currentTitle={bug.error.name || bug.error.message}
                   currentSource={bug.source}
-                  related={getMockRelatedBugs(bug.id)}
-                  sharedCause={(bug.ai as any)?.rootCause}
+                  related={[]}
+                  sharedCause={((bug as any).ai as any)?.rootCause}
                 />
               ))}
             </div>

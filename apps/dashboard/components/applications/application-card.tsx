@@ -51,17 +51,17 @@ export function ApplicationCard({ application }: { application: Application }) {
         <div className="mt-2 flex items-center gap-4 border-t border-border pt-3">
           <div className="flex items-center gap-1.5">
             <Bug className="size-3.5 text-muted-foreground" />
-            <span className="text-xs font-medium text-foreground">{application.bugCount} Bug Capsules</span>
+            <span className="text-xs font-medium text-foreground">{application.bugCount || 0} Bug Capsules</span>
           </div>
           <div className="flex items-center gap-1.5">
             <AlertCircle className="size-3.5 text-status-critical" />
-            <span className="text-xs font-medium text-foreground">{application.criticalCount} Critical</span>
+            <span className="text-xs font-medium text-foreground">{(application as any).criticalCount || 0} Critical</span>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 mt-1">
           <Clock className="size-3.5 text-muted-foreground" />
-          <span className="text-xs text-muted-foreground">Last event: {application.lastEvent || "Never"}</span>
+          <span className="text-xs text-muted-foreground">Last event: {application.lastEventAt ? new Date(application.lastEventAt).toLocaleDateString() : "Never"}</span>
         </div>
       </div>
       

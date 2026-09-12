@@ -27,14 +27,14 @@ function mapEventsToSteps(events: BugEvent[]): VerifStep[] {
   const steps: VerifStep[] = []
   
   for (const ev of events) {
-    if (ev.type === "page_open") {
-      steps.push({ id: ev.id, title: `Open ${ev.detail || "page"}`, status: "pending", details: { Path: ev.detail || "/", Action: "Navigate" } })
-    } else if (ev.type === "input") {
-      steps.push({ id: ev.id, title: ev.detail || "Enter value", status: "pending", details: { Action: "Type", Input: ev.detail || "" } })
+    if (ev.type === "navigation") {
+      steps.push({ id: ev.id, title: `Open ${(ev.data ? JSON.stringify(ev.data) : "No details") || "page"}`, status: "pending", details: { Path: (ev.data ? JSON.stringify(ev.data) : "No details") || "/", Action: "Navigate" } })
+    } else if (ev.type === "custom") {
+      steps.push({ id: ev.id, title: (ev.data ? JSON.stringify(ev.data) : "No details") || "Enter value", status: "pending", details: { Action: "Type", Input: (ev.data ? JSON.stringify(ev.data) : "No details") || "" } })
     } else if (ev.type === "click") {
-      steps.push({ id: ev.id, title: `Click ${ev.detail || "button"}`, status: "pending", details: { Element: ev.detail || "button", Action: "Click" } })
+      steps.push({ id: ev.id, title: `Click ${(ev.data ? JSON.stringify(ev.data) : "No details") || "button"}`, status: "pending", details: { Element: (ev.data ? JSON.stringify(ev.data) : "No details") || "button", Action: "Click" } })
     } else if (ev.type === "network") {
-      steps.push({ id: ev.id, title: ev.detail || "Network request", status: "pending", details: { Method: ev.detail?.split(" ")[0] || "GET", Endpoint: ev.detail?.split(" ")[1] || "/" } })
+      steps.push({ id: ev.id, title: (ev.data ? JSON.stringify(ev.data) : "No details") || "Network request", status: "pending", details: { Method: (ev.data ? JSON.stringify(ev.data) : "No details")?.split(" ")[0] || "GET", Endpoint: (ev.data ? JSON.stringify(ev.data) : "No details")?.split(" ")[1] || "/" } })
     }
   }
   

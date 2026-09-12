@@ -8,7 +8,7 @@ export function ApplicationStats() {
   const total = applications.length
   const connected = applications.filter(a => a.status === "connected").length
   const setupRequired = applications.filter(a => a.status === "setup_required").length
-  const totalBugs = applications.reduce((sum, app) => sum + app.bugCount, 0)
+  const totalBugs = applications.reduce((sum, app) => sum + (app.bugCount || 0), 0)
 
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

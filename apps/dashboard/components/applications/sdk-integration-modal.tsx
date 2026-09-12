@@ -15,11 +15,11 @@ export function SDKIntegrationModal({ open, onOpenChange, application }: { open:
     setTimeout(() => setCopiedStep(null), 2000)
   }
 
-  const installCode = `npm install @bug-replay/sdk`
-  const initCode = `import { BugReplay } from "@bug-replay/sdk"
+  const installCode = `npm install @ctrlplus/bug-replay-sdk`
+  const initCode = `import { BugReplay } from "@ctrlplus/bug-replay-sdk"
 
 BugReplay.init({
-  applicationId: "${application.applicationId}",
+  apiKey: "${application.apiKey}",
   environment: "${application.environment}"
 })`
 

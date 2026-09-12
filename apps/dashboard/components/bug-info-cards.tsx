@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import type { ApplicationState, ErrorInfo, NetworkEvent } from "@/lib/types"
+import type { ApplicationState, BugError as ErrorInfo, NetworkEntry as NetworkEvent } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { ChevronDown, ChevronRight } from "lucide-react"
 
@@ -29,9 +29,9 @@ export function ErrorCard({ error }: { error: ErrorInfo }) {
   const [stackOpen, setStackOpen] = useState(false)
   return (
     <InfoCard title="Error">
-      <p className="font-mono text-sm font-medium text-status-critical">{error.type}</p>
+      <p className="font-mono text-sm font-medium text-status-critical">{error.name}</p>
       <p className="mt-1 font-mono text-xs leading-relaxed text-muted-foreground">{error.message}</p>
-      {error.stackTrace && (
+      {error.stack && (
         <div className="mt-3 border-t border-border pt-3">
           <button
             type="button"
@@ -43,7 +43,7 @@ export function ErrorCard({ error }: { error: ErrorInfo }) {
           </button>
           {stackOpen && (
             <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-background/60 p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
-              {error.stackTrace.split("\n").map((line, i) => (
+              {error.stack.split("\n").map((line: string, i: number) => (
                 <div
                   key={i}
                   className={cn(
@@ -95,14 +95,14 @@ export function EnvironmentCard({
 }
 
 export function NetworkCard({ network }: { network: NetworkEvent }) {
-  const isError = network.status >= 400
+  const isError = (network.status || 0) >= 400
   return (
     <InfoCard title="Network">
       <div className="flex items-center gap-2">
         <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
           {network.method}
         </span>
-        <span className="font-mono text-sm text-foreground">{network.endpoint}</span>
+        <span className="font-mono text-sm text-foreground">{network.url}</span>
       </div>
       <div className="mt-3 flex items-center gap-3 text-xs">
         <span className="text-muted-foreground">

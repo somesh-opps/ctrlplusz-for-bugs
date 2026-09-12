@@ -6,23 +6,25 @@ import type { BugEvent, BugEventType } from "@/lib/types"
 import { Globe, Keyboard, MousePointerClick, Network, OctagonAlert, Zap } from "lucide-react"
 
 const eventIcon: Record<BugEventType, typeof Globe> = {
-  page_open: Globe,
-  input: Keyboard,
+  navigation: Globe,
+  custom: Keyboard,
   click: MousePointerClick,
   network: Network,
-  network_error: OctagonAlert,
-  js_error: Zap,
-  state_change: Zap,
+  error: Globe,
+    
+  state: Zap,
+  init: Zap,
 }
 
-export function FailureTimeline({ events }: { events: BugEvent[] }) {
-  const [expanded, setExpanded] = useState<string | null>(events.at(-1)?.id ?? null)
+export function FailureTimeline({ events }: { events: BugEvent[] | undefined | null }) {
+  const safeEvents = events || []
+  const [expanded, setExpanded] = useState<string | null>(safeEvents.at(-1)?.id ?? null)
 
   return (
     <ol className="flex flex-col">
-      {events.map((event, i) => {
+      {safeEvents.map((event, i) => {
         const Icon = eventIcon[event.type]
-        const isError = event.type === "js_error" || event.type === "network_error"
+        const isError = event.type === "error"
         const isOpen = expanded === event.id
         return (
           <li key={event.id} className="relative flex gap-3">
@@ -37,7 +39,7 @@ export function FailureTimeline({ events }: { events: BugEvent[] }) {
               >
                 <Icon className="size-3.5" />
               </div>
-              {i < events.length - 1 && <div className="my-0.5 w-px flex-1 bg-border" />}
+              {i < safeEvents.length - 1 && <div className="my-0.5 w-px flex-1 bg-border" />}
             </div>
             <button
               type="button"
@@ -49,13 +51,13 @@ export function FailureTimeline({ events }: { events: BugEvent[] }) {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className={cn("text-sm font-medium", isError ? "text-status-critical" : "text-foreground")}>
-                  {event.label}
+                  {event.type}
                 </span>
                 <span className="font-mono text-[11px] tabular text-muted-foreground">{event.timestamp}</span>
               </div>
-              {event.detail && (
+              {(event.data ? JSON.stringify(event.data) : "No details") && (
                 <p className={cn("mt-0.5 font-mono text-xs", isError ? "text-status-critical/90" : "text-muted-foreground")}>
-                  {event.detail}
+                  {(event.data ? JSON.stringify(event.data) : "No details")}
                 </p>
               )}
               {isOpen && (

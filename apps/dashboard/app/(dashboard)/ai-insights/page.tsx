@@ -1,9 +1,17 @@
+"use client"
+import { useEffect, useState } from "react"
+
+import { getCapsules } from "@/lib/api"
 import { TopHeader } from "@/components/top-header"
-import { bugCapsules } from "@/lib/mock-data"
 import { Sparkles } from "lucide-react"
 
 export default function AIInsightsPage() {
-  const highConfidence = bugCapsules.filter((b) => b.ai.confidence === "High")
+  const [bugCapsules, setBugCapsules] = useState<any[]>([])
+  
+  useEffect(() => {
+    getCapsules().then(setBugCapsules).catch(console.error)
+  }, [])
+  const highConfidence = bugCapsules.filter((b) => (b as any).ai?.confidence === "High")
 
   return (
     <>
@@ -24,13 +32,13 @@ export default function AIInsightsPage() {
                   <div className="flex items-center gap-2">
                     <Sparkles className="size-3.5 text-status-info" />
                     <span className="font-mono text-xs text-muted-foreground">{bug.id}</span>
-                    <span className="text-sm font-medium text-foreground">{bug.title}</span>
+                    <span className="text-sm font-medium text-foreground">{(bug.error?.message || bug.id)}</span>
                   </div>
                   <span className="rounded-md border border-status-info/30 bg-status-info/10 px-2 py-0.5 text-[11px] font-medium text-status-info">
-                    {bug.ai.confidence} confidence
+                    {(bug as any).ai?.confidence} confidence
                   </span>
                 </div>
-                <p className="font-mono text-sm text-muted-foreground">{bug.ai.rootCause}</p>
+                <p className="font-mono text-sm text-muted-foreground">{(bug as any).ai?.rootCause}</p>
               </div>
             ))}
           </div>

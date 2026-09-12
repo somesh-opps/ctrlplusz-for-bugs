@@ -39,7 +39,7 @@ export function EditApplicationModal({ open, onOpenChange, application }: { open
     }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
 
@@ -55,23 +55,20 @@ export function EditApplicationModal({ open, onOpenChange, application }: { open
 
     setLoading(true)
     
-    // Simulate API call
+    await editApplication(application.id, {
+      name,
+      url,
+      description,
+      environment
+    })
+    
+    setLoading(false)
+    setSuccess(true)
+    
     setTimeout(() => {
-      editApplication(application.id, {
-        name,
-        url,
-        description,
-        environment,
-        framework: framework || undefined
-      })
-      setLoading(false)
-      setSuccess(true)
-      
-      setTimeout(() => {
-        setSuccess(false)
-        onOpenChange(false)
-      }, 1000)
-    }, 800)
+      setSuccess(false)
+      onOpenChange(false)
+    }, 1000)
   }
 
   return (

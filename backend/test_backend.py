@@ -85,7 +85,7 @@ def test_sanitizer_redaction():
 # ==========================================
 
 def test_create_capsule_client_id(client):
-    payload = {
+    payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
         "id": "custom-cap-001",
         "source": "development",
         "error": {
@@ -116,7 +116,7 @@ def test_create_capsule_client_id(client):
 
 
 def test_create_capsule_auto_id_and_redaction(client):
-    payload = {
+    payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
         "source": "production",
         "error": {
             "name": "AuthError",
@@ -142,7 +142,7 @@ def test_create_capsule_auto_id_and_redaction(client):
 
 
 def test_create_capsule_duplicate_id(client):
-    payload = {
+    payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
         "id": "dup-cap-001",
         "source": "development",
         "error": {"message": "Test error"},
@@ -156,7 +156,7 @@ def test_create_capsule_duplicate_id(client):
 
 
 def test_get_capsule_by_id(client):
-    payload = {
+    payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
         "id": "fetch-me-001",
         "source": "development",
         "error": {"message": "Find this capsule"},
@@ -174,9 +174,9 @@ def test_get_capsule_by_id(client):
 
 
 def test_list_and_filter_capsules(client):
-    client.post("/api/capsules/", json={"id": "c-dev-1", "source": "development", "status": "Detected", "error": {"message": "e1"}})
-    client.post("/api/capsules/", json={"id": "c-dev-2", "source": "development", "status": "Fixed", "error": {"message": "e2"}})
-    client.post("/api/capsules/", json={"id": "c-prod-1", "source": "production", "status": "Detected", "error": {"message": "e3"}})
+    client.post("/api/capsules/", json={"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "c-dev-1", "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development", "status": "Detected", "error": {"message": "e1"}})
+    client.post("/api/capsules/", json={"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "c-dev-2", "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development", "status": "Fixed", "error": {"message": "e2"}})
+    client.post("/api/capsules/", json={"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "c-prod-1", "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "production", "status": "Detected", "error": {"message": "e3"}})
 
     # List all
     res_all = client.get("/api/capsules/")
@@ -202,13 +202,13 @@ def test_list_and_filter_capsules(client):
 
 def test_update_capsule(client):
     client.post("/api/capsules/", json={
-        "id": "update-me-001",
-        "source": "development",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "update-me-001",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development",
         "status": "Detected",
         "error": {"message": "Original error"},
     })
 
-    patch_payload = {
+    patch_payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
         "status": "Investigating",
         "aiAnalysis": {
             "summary": "Root cause identified.",
@@ -230,7 +230,7 @@ def test_update_capsule(client):
 
 
 def test_delete_capsule(client):
-    client.post("/api/capsules/", json={"id": "delete-me", "source": "development", "error": {"message": "e"}})
+    client.post("/api/capsules/", json={"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "delete-me", "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development", "error": {"message": "e"}})
     del_res = client.delete("/api/capsules/delete-me")
     assert del_res.status_code == 200
     assert del_res.json()["success"] is True
@@ -249,9 +249,20 @@ def test_delete_capsule(client):
 # ==========================================
 
 def test_replay_endpoint(client):
+    import database
+    try:
+        database.get_subscriptions_collection().insert_one({
+            "id": "sub-x",
+            "workspaceId": "workspace-test-user-id",
+            "planId": "pro",
+            "status": "active",
+            "expiresAt": 9999999999999
+        })
+    except:
+        pass
     client.post("/api/capsules/", json={
-        "id": "replay-cap-001",
-        "source": "production",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "replay-cap-001",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "production",
         "error": {"message": "UI crash"},
         "events": [
             {"timestamp": 1000, "type": "click", "source": "sdk", "data": {"btn": "submit"}},
@@ -271,17 +282,28 @@ def test_replay_endpoint(client):
 
 
 def test_compare_endpoint(client):
+    import database
+    try:
+        database.get_subscriptions_collection().insert_one({
+            "id": "sub-x",
+            "workspaceId": "workspace-test-user-id",
+            "planId": "pro",
+            "status": "active",
+            "expiresAt": 9999999999999
+        })
+    except:
+        pass
     client.post("/api/capsules/", json={
-        "id": "comp-1",
-        "source": "development",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "comp-1",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development",
         "timestamp": 10000,
         "error": {"name": "TypeError", "message": "undefined reading x"},
         "events": [{"type": "e1", "source": "vscode"}],
         "status": "Detected",
     })
     client.post("/api/capsules/", json={
-        "id": "comp-2",
-        "source": "production",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "comp-2",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "production",
         "timestamp": 25000,
         "error": {"name": "TypeError", "message": "undefined reading x"},
         "events": [{"type": "e1", "source": "sdk"}, {"type": "e2", "source": "sdk"}],

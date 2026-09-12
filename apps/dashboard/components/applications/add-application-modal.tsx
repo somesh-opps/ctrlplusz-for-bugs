@@ -27,7 +27,10 @@ export function AddApplicationModal({ open, onOpenChange }: { open: boolean, onO
     }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  
+  const [createdApp, setCreatedApp] = useState<any>(null)
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
 
@@ -42,34 +45,35 @@ export function AddApplicationModal({ open, onOpenChange }: { open: boolean, onO
     }
 
     setLoading(true)
+    const app = await addApplication({
+      name,
+      url,
+      description,
+      environment
+    })
     
-    // Simulate API call
-    setTimeout(() => {
-      addApplication({
-        name,
-        url,
-        description,
-        environment,
-        framework: framework || undefined
-      })
-      setLoading(false)
+    setLoading(false)
+    if (app) {
       setSuccess(true)
-      
-      setTimeout(() => {
-        setSuccess(false)
-        onOpenChange(false)
-        // Reset form
-        setName("")
-        setUrl("")
-        setDescription("")
-        setEnvironment("production")
-        setFramework("")
-      }, 1000)
-    }, 800)
+      setCreatedApp(app)
+    }
   }
 
+  const handleClose = () => {
+    onOpenChange(false)
+    setTimeout(() => {
+      setSuccess(false)
+      setCreatedApp(null)
+      setName("")
+      setUrl("")
+      setDescription("")
+      setEnvironment("development")
+    }, 300)
+  }
+
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Add Application</DialogTitle>
@@ -78,14 +82,54 @@ export function AddApplicationModal({ open, onOpenChange }: { open: boolean, onO
           </DialogDescription>
         </DialogHeader>
         
-        {success ? (
-          <div className="flex flex-col items-center justify-center py-10">
-            <div className="mb-4 rounded-full bg-status-success/20 p-3 text-status-success">
-              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
+        
+        {success && createdApp ? (
+          <div className="flex flex-col py-4">
+            <div className="mb-4 flex flex-col items-center justify-center">
+                <div className="mb-2 rounded-full bg-status-success/20 p-3 text-status-success">
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <p className="text-lg font-medium text-foreground">Application Created</p>
             </div>
-            <p className="text-lg font-medium text-foreground">Application added successfully</p>
+            
+            <div className="text-sm space-y-4">
+                <div className="grid grid-cols-[100px_1fr] gap-2">
+                    <span className="text-muted-foreground font-semibold">Name:</span>
+                    <span>{createdApp.name}</span>
+                    <span className="text-muted-foreground font-semibold">URL:</span>
+                    <span>{createdApp.url}</span>
+                    <span className="text-muted-foreground font-semibold">Env:</span>
+                    <span className="capitalize">{createdApp.environment}</span>
+                </div>
+                
+                <div>
+                    <span className="text-muted-foreground font-semibold block mb-1">API Key:</span>
+                    <div className="flex gap-2">
+                        <Input value={createdApp.apiKey} readOnly className="font-mono text-xs" />
+                        <Button variant="secondary" onClick={() => navigator.clipboard.writeText(createdApp.apiKey)}>Copy</Button>
+                    </div>
+                    <p className="text-xs text-status-warning mt-1">Make sure to copy your API key now. It will not be shown again.</p>
+                </div>
+                
+                <div>
+                    <span className="text-muted-foreground font-semibold block mb-2">SDK Setup:</span>
+                    <div className="bg-muted p-3 rounded-md border font-mono text-xs overflow-x-auto whitespace-pre">
+{`npm install @ctrlplus/bug-replay-sdk
+
+import { BugReplay } from '@ctrlplus/bug-replay-sdk';
+
+BugReplay.init({
+  apiKey: "${createdApp.apiKey}"
+});`}
+                    </div>
+                </div>
+            </div>
+            
+            <DialogFooter className="mt-6">
+              <Button onClick={handleClose}>Done</Button>
+            </DialogFooter>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="grid gap-4 py-4">
@@ -148,7 +192,7 @@ export function AddApplicationModal({ open, onOpenChange }: { open: boolean, onO
               </select>
             </div>
             <DialogFooter className="mt-4">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              <Button type="button" variant="outline" onClick={handleClose}>
                 Cancel
               </Button>
               <Button type="submit" disabled={loading}>

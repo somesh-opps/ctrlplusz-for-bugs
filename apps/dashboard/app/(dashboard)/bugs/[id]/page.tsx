@@ -1,7 +1,8 @@
 "use client"
 
 import { useParams, useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { useRef, useState, useEffect } from "react"
+import { useCredits } from "@/components/credit-context"
 import { TopHeader } from "@/components/top-header"
 import { BugHeader } from "@/components/bug-header"
 import { BugSummary } from "@/components/bug-summary"
@@ -16,23 +17,55 @@ import { VerificationPanel } from "@/components/verification-panel"
 import { BugMetadata } from "@/components/bug-metadata"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { getBugById, getMockVscodeAvailable, getMockRelatedBugs } from "@/lib/mock-data"
 import type { BugStatus, AIAnalysis as AIAnalysisType, CodeContext, GitContext } from "@/lib/types"
 import { BugOff, Check, Code2, Play, Sparkles, ShieldCheck, Terminal } from "lucide-react"
+import { getCapsule } from "@/lib/api"
 
 export default function BugDetailPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
-  const bug = getBugById(params.id)
+  const [bug, setBug] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [authError, setAuthError] = useState(false)
 
-  const [status, setStatus] = useState<BugStatus>(bug?.status ?? "detected")
+  useEffect(() => {
+    getCapsule(params.id).then(data => {
+      setBug(data)
+      if (data) setStatus(data.status)
+      setLoading(false)
+    }).catch(e => {
+      console.error(e)
+      if (e.message === "401") {
+        setAuthError(true)
+      }
+      setLoading(false)
+    })
+  }, [params.id])
+
+  const [status, setStatus] = useState<BugStatus>("detected")
+
   const [replayOpen, setReplayOpen] = useState(false)
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [aiVisible, setAiVisible] = useState(false)
   const [analyzeKey, setAnalyzeKey] = useState(0)
+  
+  const { credits, costs } = useCredits()
 
   const codeRef = useRef<HTMLDivElement>(null)
   const aiRef = useRef<HTMLDivElement>(null)
+
+
+  if (loading) {
+    return <div className="p-8 text-center text-muted-foreground">Loading capsule...</div>
+  }
+
+  if (authError) {
+    return (
+      <div className="p-8 text-center text-red-500 font-medium">
+        Your session has expired. Please sign in again.
+      </div>
+    )
+  }
 
   if (!bug) {
     return (
@@ -70,11 +103,11 @@ export default function BugDetailPage() {
   }
 
   const isDev = bug.source === "development"
-  const vscodeAvailable = getMockVscodeAvailable(bug.id)
+  const vscodeAvailable = false
   const aiData = bug.ai as AIAnalysisType
   const codeData = bug.codeContext as CodeContext
   const gitData = bug.gitContext as GitContext
-  const relatedBugs = getMockRelatedBugs(bug.id)
+  const relatedBugs: any[] = []
 
   return (
     <>
@@ -88,9 +121,18 @@ export default function BugDetailPage() {
                 <Play data-icon="inline-start" />
                 Replay Failure
               </Button>
-              <Button variant="outline" onClick={handleAnalyzeClick}>
-                <Sparkles data-icon="inline-start" />
-                {aiVisible ? "Re-analyze" : "Analyze with AI"}
+              <Button variant="outline" onClick={() => {
+                const isFreeAction = aiData && !aiVisible;
+                if (!isFreeAction && (!costs || (credits ?? 0) < costs.root_cause)) {
+                  router.push("/settings")
+                } else {
+                  handleAnalyzeClick()
+                }
+              }}>
+                {(!aiData || aiVisible) && (!costs || (credits ?? 0) < costs.root_cause) ? <span className="mr-2">🔒</span> : <Sparkles data-icon="inline-start" />}
+                {(!aiData || aiVisible) && (!costs || (credits ?? 0) < costs.root_cause) 
+                  ? `AI Analyze — ${costs?.root_cause || 1} credit${(costs?.root_cause || 1) > 1 ? 's' : ''}` 
+                  : (aiVisible ? "Re-analyze" : (aiData ? "View AI Analysis" : "Analyze with AI"))}
               </Button>
               {isDev && vscodeAvailable && (
                 <Button variant="outline">
@@ -128,14 +170,14 @@ export default function BugDetailPage() {
               <FailureTimeline events={bug.events} />
             </div>
             <div className="flex flex-col gap-4">
-              <ErrorCard error={{ type: bug.error.name, message: bug.error.message, stackTrace: bug.error.stack }} />
+              <ErrorCard error={{ name: bug.error?.name || "Unknown Error", message: bug.error?.message || "No message available", stack: bug.error?.stack }} />
               <EnvironmentCard
-                browser={bug.environment.userAgent}
-                os={bug.environment.platform}
+                browser={bug.environment?.userAgent || "Unknown"}
+                os={bug.environment?.platform || "Unknown"}
                 environment={isDev ? "Development" : "Production"}
                 sessionId={bug.sessionId}
               />
-              <NetworkCard network={bug.network[0]} />
+              <NetworkCard network={bug.network?.[0]} />
               <StateCard state={bug.state || {}} />
             </div>
           </div>
@@ -165,7 +207,7 @@ export default function BugDetailPage() {
 
           <RelatedBugs
             currentId={bug.id}
-            currentTitle={bug.error.name || bug.error.message}
+            currentTitle={bug.error?.name || "Unknown Error" || bug.error?.message || "No message available"}
             currentSource={bug.source}
             related={relatedBugs}
             sharedCause={relatedBugs.length > 0 && aiData ? aiData.rootCause : undefined}
@@ -187,7 +229,7 @@ export default function BugDetailPage() {
         </div>
       </div>
 
-      <ReplayPanel bug={bug} open={replayOpen} onOpenChange={setReplayOpen} />
+      <ReplayPanel bugId={bug.id} events={bug.events} />
       <VerificationPanel
         bug={bug}
         open={verifyOpen}

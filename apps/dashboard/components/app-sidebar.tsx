@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { UserChip } from "@/components/user-chip"
 import {
   Bug,
   ChevronsUpDown,
@@ -87,16 +88,7 @@ export function AppSidebar() {
       </nav>
 
       <div className="border-t border-sidebar-border p-3">
-        <button className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-sidebar-accent/60">
-          <Avatar className="size-7">
-            <AvatarFallback className="bg-secondary text-xs">DV</AvatarFallback>
-          </Avatar>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-xs font-medium text-sidebar-foreground">Developer</span>
-            <span className="truncate text-[11px] text-muted-foreground">Demo Workspace</span>
-          </div>
-          <ChevronsUpDown className="size-3.5 text-muted-foreground" />
-        </button>
+        <UserChip />
         <div className="mt-3 px-2">
           <p className="text-[11px] font-medium text-sidebar-foreground/60">BUG REPLAY</p>
           <p className="text-[11px] text-muted-foreground/60">Developer Intelligence</p>
