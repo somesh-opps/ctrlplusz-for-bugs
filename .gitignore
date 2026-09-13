@@ -98,6 +98,8 @@ demo-app/trigger_demo.js
 
 # VS Code extension test runner ephemeral data (generated at test time)
 .vscode-test/
+extension/.vscode-test/
+extension/node_modules/
 
 # Manus / agent tool artifacts (auto-generated, not part of source)
 .manus-logs/
