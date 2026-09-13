@@ -13,6 +13,7 @@ const DUMMY_CAPSULE = {
   source: 'production',
   status: 'detected',
   createdAt: 1234567890,
+  timestamp: 1234567890,
   sessionId: 'test-session',
   error: { name: 'Error', message: 'test' },
   events: [],

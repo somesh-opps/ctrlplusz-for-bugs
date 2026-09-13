@@ -4,28 +4,25 @@
   "workspaces": [
     "sdk",
     "packages/*",
-    "demo-app",
-    "apps/*",
-    "extension/*",
-    "backend",
-    "frontend"
+    "demo/bytecart",
+    "dashboard",
+    "extension",
+    "backend"
   ],
   "scripts": {
     "sdk:build": "npm run build --workspace=sdk",
     "sdk:test": "npm run test:run --workspace=sdk",
     "sdk:typecheck": "npm run typecheck --workspace=sdk",
-    "dev": "node backend/src/index.js",
+    "dev": "npm run backend:start",
     "demo:bug": "node examples/demo-bug.js",
     "demo:seed": "node scripts/seed-demo.js",
     "demo": "node scripts/seed-demo.js",
-    "backend:start": "node backend/src/index.js",
-    "backend:test": "npm test --prefix backend",
-    "frontend:build": "node frontend/build.js",
-    "frontend:test": "npm test --prefix frontend",
-    "extension:compile": "npm run compile --prefix extension/bug-replay",
-    "extension:test": "npm test --prefix extension/bug-replay",
-    "extension:package": "npm run package:vsix --prefix extension/bug-replay",
-    "test": "npm test --prefix backend && npm test --prefix frontend && npm test --prefix extension/bug-replay"
+    "backend:start": "cd backend && uvicorn main:app --reload",
+    "backend:test": "pytest backend/",
+    "extension:compile": "npm run compile --prefix extension",
+    "extension:test": "npm test --prefix extension",
+    "extension:package": "npm run package:vsix --prefix extension",
+    "test": "npm run backend:test && npm test --prefix extension"
   },
   "devDependencies": {
     "typescript": "^6.0.3"

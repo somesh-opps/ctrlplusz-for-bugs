@@ -97,8 +97,8 @@ describe('BugReplay — End-to-End Integration Pipeline', () => {
     expect((capsule.state as any).token).toBe('[REDACTED]');
 
     // - network data is included
-    expect(capsule.network.length).toBeGreaterThan(0);
-    const purchaseReq = capsule.network.find((n: any) => n.url.includes('/api/purchase'));
+    expect(capsule.network!.length).toBeGreaterThan(0);
+    const purchaseReq = capsule.network!.find((n: any) => n.url.includes('/api/purchase'));
     expect(purchaseReq).toBeDefined();
     expect(purchaseReq?.method).toBe('POST');
     expect(purchaseReq?.status).toBe(200);

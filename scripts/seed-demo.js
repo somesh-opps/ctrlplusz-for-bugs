@@ -26,20 +26,14 @@ async function seedViaHttp(baseUrl) {
   await post(DEMO_DEV_CAPSULE);
 }
 
-function seedViaStorage() {
-  const { CapsuleStorage } = require('../backend/src/storage');
-  const dataDir = path.join(__dirname, '..', 'backend', 'data');
-  const store = new CapsuleStorage(dataDir);
-  store.saveCapsule(DEMO_PROD_CAPSULE);
-  store.saveCapsule(DEMO_DEV_CAPSULE);
-}
+
 
 async function main() {
   console.log('--------------------------------------------------');
   console.log('⌨️  CTRL+Z FOR BUGS — DEMO DATA SEEDING');
   console.log('--------------------------------------------------');
 
-  const port = process.env.PORT || 3000;
+  const port = process.env.PORT || 8000;
   const baseUrl = `http://localhost:${port}`;
 
   try {
@@ -54,17 +48,10 @@ async function main() {
       console.log('--------------------------------------------------');
       return;
     }
-  } catch {
-    // Backend not running on HTTP, fall back to disk storage
+  } catch (err) {
+    console.error(`[Ctrl+Z for Bugs] Backend server offline at ${baseUrl}. Please start the FastAPI server on port ${port} first.`);
+    process.exit(1);
   }
-
-  console.log('[Ctrl+Z for Bugs] Backend server offline. Seeding directly to persistent storage...');
-  seedViaStorage();
-  console.log('✔ Successfully persisted demo capsules to backend/data/capsules.json:');
-  console.log('   • prod-checkout-incident-401 (Production failure)');
-  console.log('   • dev-checkout-local-802 (Development failure)');
-  console.log('   • Correlation: 95% High Confidence Match');
-  console.log('--------------------------------------------------');
 }
 
 main().catch(err => {

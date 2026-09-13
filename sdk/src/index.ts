@@ -147,6 +147,7 @@ export class BugReplay {
         id: generateId(),
         source: 'production',
         createdAt: Date.now(),
+        timestamp: Date.now(),
         sessionId: this.sessionId,
         error: sanitize(error) as BugError,
         events: sanitize(events) as typeof events,
