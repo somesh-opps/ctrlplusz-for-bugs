@@ -92,3 +92,13 @@ demo-app/trigger_demo.js
 
 # Pytest cache
 .pytest_cache/
+
+# TypeScript incremental build cache (generated, not source)
+*.tsbuildinfo
+
+# VS Code extension test runner ephemeral data (generated at test time)
+.vscode-test/
+
+# Manus / agent tool artifacts (auto-generated, not part of source)
+.manus-logs/
+.freebuff/
