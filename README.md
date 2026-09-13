@@ -1,133 +1,782 @@
-# Ctrl+Z for Bugs
+# 🐛 Ctrl+Z for Bugs — Bug Replay
 
-"Turn bugs into replayable evidence."
+<p align="center">
+  <strong>Turn production bugs into replayable evidence packages.</strong><br/>
+  Capture what happened. Correlate it with development context. Understand the failure. Replay the timeline. Move toward the fix.
+</p>
 
-Ctrl+Z for Bugs is a developer debugging and bug-replay platform that captures the evidence surrounding a failure, packages it into a structured Bug Capsule, connects development and production failures, analyzes the evidence, allows replay/investigation, and verifies fixes. By bridging the gap between local development environments and live production applications, the platform enables teams to collaboratively track, understand, and permanently resolve failures without relying on manual reproduction steps.
-
-### The Problem
-*   **Contextless Errors**: Error messages alone lack the surrounding context (DOM state, network conditions, user actions) necessary to identify the root cause.
-*   **Irreproducible Bugs**: Developers often cannot reproduce production bugs locally due to state differences.
-*   **Disconnected Ecosystems**: Development errors (caught in the IDE/terminal) and production failures (caught in the browser) are disconnected and treated as isolated events.
-*   **Manual Reconstruction**: Debugging requires painstakingly reconstructing the user's journey backward from the point of failure.
-*   **Uncertain Verification**: Fixes are often verified manually or guessed, leading to regressions.
-
-### Our Solution
-**CAPTURE → UNDERSTAND → CORRELATE → REPLAY → VERIFY**
-
-We solve these issues by intercepting errors at their exact moment of occurrence—whether in a user's browser or a developer's terminal—and packaging the complete state into an immutable "Bug Capsule." This capsule travels through our ecosystem, analyzed by AI and correlated against existing bugs, before landing in an interactive dashboard where it can be securely replayed and resolved.
+<p align="center">
+  <a href="#-why-bug-replay">Why Bug Replay?</a> •
+  <a href="#-core-workflow">Core Workflow</a> •
+  <a href="#-features">Features</a> •
+  <a href="#-user-guide">User Guide</a> •
+  <a href="#-architecture">Architecture</a> •
+  <a href="#-local-development">Local Development</a>
+</p>
 
 ---
 
-## 2. CORE VALUE PROPOSITION
+## ✨ What is Ctrl+Z for Bugs?
 
-1.  **Evidence Instead of Just Errors**: Instead of a solitary stack trace, Ctrl+Z for Bugs gathers click trails, HTTP request durations, exact state variables, and viewport metrics.
-2.  **Development + Production Correlation**: A unified schema links errors found during active coding in VS Code directly to corresponding production failures.
-3.  **Replayable Bug Capsules**: Interactive dashboards reconstruct the precise sequence of events leading to a failure, allowing developers to visually replay the crash.
-4.  **AI-Assisted Root-Cause Analysis**: (Powered by the VS Code extension) AI models ingest the Bug Capsule to generate immediate insights, blaming the correct commit, and proposing fixes.
-5.  **Fix Verification**: The system tracks a bug's lifecycle from `detected` through to `verified`, actively correlating subsequent deployments against historical failure signatures.
-6.  **Shared Contract Across All Components**: Every piece of the stack respects a single, universally shared TypeScript contract (`BugCapsule`), guaranteeing type safety across boundaries.
-7.  **Sensitive-Data Sanitization**: Built-in recursive redaction automatically scrubs API keys, passwords, and tokens before telemetry leaves the host machine.
-8.  **Failure-Safe SDK Instrumentation**: Production execution is rigorously isolated. The SDK is designed to gracefully absorb internal errors and `fetch` rejections without ever propagating crashes into the host application.
+**Ctrl+Z for Bugs** is a debugging platform designed to solve a common developer problem:
 
----
+> **A bug happens in production, but you cannot reproduce it locally.**
 
-## 3. SYSTEM ARCHITECTURE
+Instead of giving developers only an error message, Bug Replay packages the evidence surrounding a failure into a structured **Bug Capsule**.
 
-```mermaid
-flowchart TD
-    %% Production Flow
-    subgraph Production Environment
-        ProdApp[Production App] --> SDK[Bug Replay SDK]
-        SDK --> ProdCapsule[Production Capsule]
-    end
+A Bug Capsule can contain:
 
-    %% Development Flow
-    subgraph Development Environment
-        IDE[VS Code] --> DevError[Development Error]
-        DevError --> Extension[VS Code Extension]
-        Extension --> DevCapsule[Development Capsule]
-    end
+- 🧑‍💻 User interactions
+- 🧭 Navigation history
+- 🌐 Network activity
+- 🧠 Captured state
+- 💥 Errors and exceptions
+- 🖥️ Browser/runtime environment
+- 🔗 Session information
+- 🧩 Development-side source context
+- 🌿 Git context
+- 🤖 AI-generated investigation results
 
-    %% Backend & Dashboard Flow
-    ProdCapsule --> Backend[Backend]
-    DevCapsule --> Backend
-    
-    subgraph Ctrl+Z Platform
-        Backend --> Correlation[Dev ↔ Prod Correlation]
-        Correlation --> Dashboard[Dashboard]
-        Dashboard --> Analysis[Analyze → Replay → Fix → Verify]
-    end
-```
-
----
-
-## 4. MONOREPO STRUCTURE
-
-Our platform is engineered as a monolithic repository (monorepo) using npm workspaces to share strict typing across independently deployed microservices.
+This turns a production failure from:
 
 ```text
-ctrlplusz-for-bugs/
-├── sdk/
-├── packages/
-│   └── shared/
-├── extension/
-│   └── bug-replay/
-├── backend/
-├── apps/
-│   └── dashboard/
-├── frontend/
-└── demo-app/
+"Something went wrong."
 ```
 
-*   **`sdk/`**: (Owner: Member 1 / SDK Team) The browser-based JavaScript SDK that securely instruments production applications, capturing user activity and catching unhandled exceptions.
-*   **`packages/shared/`**: The canonical TypeScript typing foundation. Provides the universal `BugCapsule` schemas and utilities guaranteeing cross-boundary compatibility.
-*   **`extension/bug-replay/`**: (Owner: Member 2 / IDE Team) The VS Code extension that monitors local development terminals, parses compilation/runtime errors, and bridges local code context with live production evidence.
-*   **`backend/`**: (Owner: Member 3 / Platform Team) The Python/FastAPI backend responsible for ingesting, validating, storing, and correlating Bug Capsules. 
-*   **`apps/dashboard/`**: (Owner: Member 4 / UI Team) A Next.js interactive web dashboard for viewing correlated bugs, replaying sessions, and managing the AI-driven resolution lifecycle.
-*   **`frontend/`**: Legacy/Alternative Vanilla JS web interface for basic capsule visualization.
-*   **`demo-app/`**: A self-contained sandbox application utilized for End-to-End integration testing and hackathon demonstrations.
+into:
+
+```text
+"What happened → why it happened → where it happened → how to investigate it → how to replay it"
+```
 
 ---
 
-## 5. SDK
+## 🎯 Why Bug Replay?
 
-### SDK Purpose
-The SDK (`@ctrlplus/bug-replay-sdk`) runs entirely inside the client's production web application. It acts as a silent observer—instrumenting the DOM, overriding history routers, hooking into `window.fetch`, and trapping unhandled exceptions. At the moment of a fatal application crash, the SDK freezes the current state, scrubs sensitive variables, constructs a `BugCapsule`, and transmits the payload over the network. 
+Traditional error monitoring is excellent at telling you **that something failed**.
 
-### SDK API
-The SDK exposes an incredibly straightforward initialization footprint designed to be dropped into the root of any web framework (React, Vue, Vanilla JS).
+Bug Replay focuses on the next question:
 
-```ts
-import { BugReplay } from "@ctrlplus/bug-replay-sdk";
+> **"What exactly happened before the failure, and how do I investigate it?"**
 
-// 1. Initialize the SDK
-const bugReplay = new BugReplay({
-  endpoint: "http://localhost:3000/api",
-  apiKey: "your-production-api-key",
-  appVersion: "1.0.0",
-  debug: false // Enables verbose console logging when true
-});
-bugReplay.init();
+| Traditional Error Tracking | Ctrl+Z for Bugs |
+|---|---|
+| Error / exception | Error + surrounding evidence |
+| Stack trace | Replayable timeline |
+| Basic metadata | Actions, navigation, state, network & environment |
+| Production signal | Production + development context |
+| Find the error | Investigate the failure |
+| Monitoring | Debugging workflow |
 
-// 2. Register application state 
-// This function evaluates dynamically when a crash occurs.
-bugReplay.captureState(() => ({
-  cartItems: store.getCartCount(),
-  userPreferences: store.getPreferences(),
-  currentPage: window.location.pathname
-}));
+The goal is simple:
 
-// 3. Manually track custom milestones (Optional)
-bugReplay.track("checkout_initiated", { total: 100.50 });
+**If you can't reproduce a bug, replay it.**
+
+---
+
+# 🔄 Core Workflow
+
+```text
+┌──────────────┐
+│ User action  │
+└──────┬───────┘
+       ↓
+┌──────────────────────┐
+│ Browser SDK captures │
+│ actions/state/network│
+│ errors/environment   │
+└──────────┬───────────┘
+           ↓
+┌──────────────────────────┐
+│       Bug Capsule        │
+│                          │
+│ Error + Events + State   │
+│ Network + Environment    │
+│ Session + App metadata   │
+└──────────┬───────────────┘
+           ↓
+┌──────────────────────────┐
+│ Development correlation │
+│                          │
+│ VS Code extension        │
+│ Terminal + source + Git  │
+└──────────┬───────────────┘
+           ↓
+┌──────────────────────────┐
+│ AI investigation         │
+│ Root cause + fix         │
+└──────────┬───────────────┘
+           ↓
+┌──────────────────────────┐
+│ Replay & investigation   │
+└──────────────────────────┘
 ```
 
-### Verified Subsystems
-The SDK currently natively implements and tests the following capture vectors:
-*   **Navigation Tracking**: Safely overrides `history.pushState` and `history.replaceState`.
-*   **Interaction Tracking**: Intercepts DOM clicks globally, extracting element selectors and truncated text contents.
-*   **Network Tracking**: Proxies `window.fetch` strictly tracking request duration and HTTP response codes (omitting bodies to preserve privacy).
-*   **Error Monitoring**: Broadly attaches to `window.error` and `unhandledrejection` events, coercing distinct primitive types into a normalized `BugError`.
-*   **Sanitization**: Protects user privacy through deep recursive object cloning, replacing keys like `password` and `token` with `[REDACTED]`.
-*   **Environment Profiling**: Snapshots viewport dimensions, locale settings, and navigator parameters.
+### The five-step story
 
-*(Note: Features like automated visual DOM snapshotting (e.g., RRWeb) and XMLHttpRequest monitoring are currently Planned/Future Work.)*
+**CAPTURE → CORRELATE → UNDERSTAND → REPLAY → FIX**
+
+---
+
+# 🚀 Features
+
+## 📦 Bug Capsules
+
+A **Bug Capsule** is the central debugging artifact.
+
+It brings together the evidence required to investigate a failure:
+
+```text
+Bug Capsule
+├── Error
+├── Events
+├── State
+├── Network
+├── Environment
+├── Session
+├── Application
+├── Development Context
+├── Git Context
+└── AI Analysis
+```
+
+## 🎬 Replay
+
+Replay the recorded event timeline to understand the sequence leading to a failure.
+
+Example:
+
+```text
+Page Load
+   ↓
+Click "Buy"
+   ↓
+Navigate to Checkout
+   ↓
+Submit Payment
+   ↓
+Payment Request
+   ↓
+500 Response
+   ↓
+Error
+```
+
+Replay is focused on reconstructing the **debugging timeline**, not pretending to be a pixel-perfect video recorder.
+
+## 🌐 Browser SDK
+
+The browser SDK captures production-side evidence such as:
+
+- Clicks
+- Navigation
+- Network activity
+- Errors
+- Unhandled promise rejections
+- State snapshots
+- Environment information
+- Session information
+
+It also includes sanitization and redaction safeguards to reduce the risk of collecting sensitive values.
+
+## 🧩 VS Code Extension
+
+The development-side extension captures information that a browser cannot know:
+
+- Terminal failures
+- Stack traces
+- Source context
+- Git branch / commit context
+- Development failure information
+
+This allows Bug Replay to connect:
+
+```text
+PRODUCTION FAILURE
+       ↕
+DEVELOPMENT FAILURE
+```
+
+and move from **"the user experienced an error"** toward **"this is the code path associated with it."**
+
+## 🤖 AI Investigation
+
+Bug Replay includes an OpenAI-compatible AI provider layer for investigation workflows.
+
+The provider architecture supports configurable backends including:
+
+- OpenAI-compatible APIs
+- Gemini
+- OpenRouter
+- Groq
+- Ollama
+
+AI capabilities can be used for:
+
+- Root-cause analysis
+- Suggested fixes
+- Code-diff style guidance
+- Full investigation workflows
+
+> AI output is investigative assistance, not a guaranteed proof of causality.
+
+## 🔐 Authentication & Application Isolation
+
+The dashboard uses authenticated workspaces so users can work with their own applications and bug data.
+
+The system is designed around:
+
+```text
+User
+  ↓
+Workspace
+  ↓
+Application
+  ↓
+API Key
+  ↓
+Bug Capsules
+```
+
+## 💳 Credit-Based AI Usage
+
+AI features use a credit-based model rather than a traditional monthly subscription.
+
+Core debugging functionality can include capsule ingestion, error detection, correlation, replay timeline, environment/Git information, investigation, and viewing existing AI results.
+
+Example demo configuration:
+
+| AI operation | Credits |
+|---|---:|
+| Root Cause | 1 |
+| Suggested Fix | 1 |
+| Code Diff | 2 |
+| Full Analysis | 5 |
+
+> The backend is authoritative for pricing and credit consumption.
+
+## 🪙 Algorand Payments
+
+The project includes a **TestNet-only** payment flow for purchasing credit packs.
+
+```text
+Pera Wallet
+    ↓
+Algorand TestNet transaction
+    ↓
+FastAPI verification
+    ↓
+MongoDB transaction ledger
+    ↓
+Credits added to wallet
+```
+
+> This is a demo/payment integration using Algorand TestNet. Never use production funds for testing.
+
+---
+
+# 🧪 Demo Scenario — ByteCart
+
+The included demo application can intentionally reproduce a backend checkout failure.
+
+The failure is designed around a response-shape mismatch:
+
+```python
+payment_id = response["payment"]["id"]
+```
+
+while the simulated provider returns data under:
+
+```python
+response["paymentIntent"]
+```
+
+This results in a Python `KeyError` and a failed payment request.
+
+Bug Replay turns that failure into evidence that can be investigated from the dashboard.
+
+---
+
+# 👨‍💻 User Guide
+
+## 1. Sign up / log in
+
+Open the Bug Replay dashboard and authenticate with your account.
+
+After login, you enter your workspace.
+
+## 2. Add an application
+
+Go to:
+
+```text
+Applications
+```
+
+Create an application and provide the application information requested by the dashboard.
+
+Use the generated application credentials when configuring telemetry.
+
+## 3. Connect the Browser SDK
+
+Install the SDK in the application you want to monitor.
+
+```bash
+npm install @ctrlplus/bug-replay-sdk
+```
+
+Then initialize it with your application's configuration.
+
+> Use the package/version actually published or linked in your current environment.
+
+## 4. Trigger a failure
+
+Run your application and reproduce a bug.
+
+For the ByteCart demo:
+
+```text
+Open product
+   ↓
+Go to checkout
+   ↓
+Click Pay
+   ↓
+Intentional backend failure
+```
+
+The SDK captures the surrounding browser evidence.
+
+## 5. Open Bug Capsules
+
+In the dashboard:
+
+```text
+Bug Capsules
+```
+
+Open the newly created capsule.
+
+Inspect:
+
+- Error
+- Events
+- Network
+- Environment
+- Metadata
+- Replay timeline
+- AI investigation
+- Development context, when linked
+
+## 6. Replay the bug
+
+Use the replay section to inspect the recorded sequence of events.
+
+Questions the timeline helps answer:
+
+```text
+What did the user do?
+What happened before the failure?
+What request failed?
+What state existed at the time?
+```
+
+## 7. Connect development context
+
+For development-side failures, use the VS Code extension.
+
+The extension can capture:
+
+```text
+Terminal error
+      ↓
+Stack trace
+      ↓
+Source context
+      ↓
+Git context
+      ↓
+Bug Capsule
+```
+
+When correlation succeeds, the dashboard can show the relevant development-side context.
+
+## 8. Run AI investigation
+
+Use the available AI analysis actions on the Bug Capsule.
+
+Depending on the selected operation, the system can produce:
+
+```text
+Root Cause
+Suggested Fix
+Code Diff guidance
+Full Analysis
+```
+
+AI operations consume credits according to the backend configuration.
+
+---
+
+# 🏗️ Architecture
+
+## Production system
+
+```text
+                         ┌─────────────────┐
+                         │   Demo / App     │
+                         │    (ByteCart)    │
+                         └────────┬────────┘
+                                  │
+                                  ▼
+                         ┌─────────────────┐
+                         │ Browser SDK     │
+                         │ TypeScript      │
+                         └────────┬────────┘
+                                  │ telemetry
+                                  ▼
+                         ┌─────────────────┐
+                         │ FastAPI :8000   │
+                         │ API / Services  │
+                         └────────┬────────┘
+                                  │
+                                  ▼
+                         ┌─────────────────┐
+                         │ MongoDB Atlas   │
+                         └────────┬────────┘
+                                  │
+                                  ▼
+                         ┌─────────────────┐
+                         │ Next.js :3000   │
+                         │ Dashboard       │
+                         └─────────────────┘
+```
+
+## Development-side system
+
+```text
+┌─────────────────────┐
+│ VS Code             │
+│                     │
+│ Terminal error      │
+│ Source context      │
+│ Git context         │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ Development Capsule │
+└──────────┬──────────┘
+           │
+           ▼
+    Correlation Layer
+           │
+           ▼
+┌─────────────────────┐
+│ Production Capsule  │
+└─────────────────────┘
+```
+
+---
+
+# 🗂️ Project Structure
+
+Simplified repository structure:
+
+```text
+.
+├── sdk/
+│   └── src/
+│       ├── capture.ts
+│       ├── client.ts
+│       ├── environment.ts
+│       ├── errors.ts
+│       ├── events.ts
+│       ├── network.ts
+│       ├── sanitize.ts
+│       ├── state.ts
+│       ├── types.ts
+│       └── index.ts
+│
+├── packages/
+│   └── shared/
+│       └── src/
+│           └── capsule.ts
+│
+├── backend/
+│   └── ...
+│
+├── dashboard/
+│   └── ...
+│
+├── extension/
+│   └── ...
+│
+└── README.md
+```
+
+> Directory names may vary slightly depending on the current repository layout.
+
+---
+
+# ⚙️ Local Development
+
+## Prerequisites
+
+- Node.js
+- npm
+- Python
+- MongoDB Atlas or compatible MongoDB
+- Git
+- VS Code
+- Optional: Pera Wallet for the Algorand TestNet demo
+- AI provider/API key for live AI analysis
+
+## 1. Clone
+
+```bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd <YOUR_REPOSITORY_DIRECTORY>
+```
+
+## 2. Configure environment variables
+
+Create the environment files required by each component.
+
+Example AI configuration:
+
+```env
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-120b
+```
+
+Example dashboard configuration:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+```
+
+Example Algorand TestNet configuration:
+
+```env
+ALGORAND_NETWORK=testnet
+ALGORAND_ALGOD_URL=https://testnet-api.algonode.cloud
+ALGORAND_ALGOD_TOKEN=
+ALGORAND_RECEIVER_ADDRESS=
+```
+
+**Never commit real secrets to GitHub.**
+
+## 3. Start the backend
+
+The main FastAPI backend runs on:
+
+```text
+http://localhost:8000
+```
+
+## 4. Start the dashboard
+
+The Next.js dashboard runs on:
+
+```text
+http://localhost:3000
+```
+
+## 5. Start ByteCart
+
+```text
+ByteCart backend → :8001
+ByteCart frontend → :5173
+Bug Replay API   → :8000
+Bug Replay UI    → :3000
+```
+
+This separation is intentional.
+
+---
+
+# 🛡️ Security & Privacy
+
+The SDK is designed to make telemetry useful without blindly collecting everything.
+
+Sanitization/redaction logic protects values associated with sensitive fields such as:
+
+```text
+password
+token
+apiKey
+authorization
+cookie
+secret
+```
+
+Application owners should still review telemetry collection and avoid sending sensitive data that is not required for debugging.
+
+Never commit:
+
+```text
+.env
+.env.local
+API keys
+wallet private keys
+database credentials
+access tokens
+passwords
+```
+
+---
+
+# 🔌 API Overview
+
+Capsule APIs:
+
+```text
+POST   /api/capsules
+GET    /api/capsules
+GET    /api/capsules/{id}
+PATCH  /api/capsules/{id}
+DELETE /api/capsules/{id}
+
+GET    /api/capsules/compare/{a}/{b}
+POST   /api/capsules/{id}/replay
+```
+
+Credit APIs:
+
+```text
+GET  /api/credits/balance
+GET  /api/credits/transactions
+POST /api/credits/purchase
+```
+
+Authentication and application management are handled by the project's current auth/application layer.
+
+---
+
+# 🧠 Design Principles
+
+### Evidence over guesswork
+
+Preserve the context around the failure rather than reducing everything to a single error message.
+
+### Production and development are different worlds
+
+The browser observes the user's experience.
+
+The development environment observes:
+
+- source
+- terminal output
+- Git
+- local stack traces
+
+Both are valuable, but they should not be confused.
+
+### AI is an investigation assistant
+
+AI accelerates debugging; evidence remains the foundation.
+
+### Replay is reconstruction
+
+Replay helps developers understand the sequence of events that led to the failure.
+
+---
+
+# 🏆 Hackathon Context
+
+Ctrl+Z for Bugs was built as a developer-focused debugging platform around the idea of making hard-to-reproduce bugs easier to investigate.
+
+The project combines:
+
+```text
+Browser telemetry
++
+Development tooling
++
+Bug correlation
++
+Replay
++
+AI investigation
++
+Application isolation
++
+Usage-based AI credits
+```
+
+---
+
+# 📌 Current Demo Stack
+
+| Layer | Technology |
+|---|---|
+| Dashboard | Next.js |
+| UI | React / TypeScript |
+| Browser SDK | TypeScript |
+| Main API | FastAPI |
+| Demo API | FastAPI |
+| Database | MongoDB Atlas |
+| Authentication | Supabase |
+| AI Provider Layer | OpenAI-compatible |
+| Development Tooling | VS Code Extension |
+| Payments | Algorand TestNet |
+| Wallet | Pera |
+
+---
+
+# 🚧 Roadmap
+
+- [ ] Richer production ↔ development correlation
+- [ ] More advanced replay controls
+- [ ] Better source-context visualization
+- [ ] Expanded AI debugging workflows
+- [ ] Team collaboration features
+- [ ] Production deployment hardening
+- [ ] Broader SDK framework support
+- [ ] More observability integrations
+
+---
+
+# 🤝 Contributing
+
+Contributions, ideas, bug reports and improvements are welcome.
+
+```bash
+git checkout -b feature/your-feature
+git add .
+git commit -m "feat: describe your change"
+git push origin feature/your-feature
+```
+
+Then open a Pull Request.
+
+Before submitting a PR:
+
+- keep secrets out of commits
+- add/update tests where appropriate
+- keep changes focused
+- document new configuration
+
+---
+
+# 📄 License
+
+Add the project's chosen license here.
+
+For example:
+
+```text
+MIT License
+```
+
+if the repository is intended to be released under MIT.
+
+---
+
+<p align="center">
+  <strong>CTRL + Z FOR BUGS</strong><br/>
+  <em>If you can't reproduce it, replay it.</em>
+</p>
