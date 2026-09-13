@@ -131,8 +131,27 @@ CANONICAL_PAYLOAD = {
 }
 
 def test_create_capsule_client_id(client):
-    payload = dict(CANONICAL_PAYLOAD)
-    response = client.post("/api/capsules", json=payload)
+    payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
+        "id": "custom-cap-001",
+        "source": "development",
+        "error": {
+            "name": "ReferenceError",
+            "message": "window is not defined",
+            "file": "server.ts",
+            "line": 10,
+        },
+        "events": [
+            {
+                "type": "terminal_error",
+                "source": "vscode",
+                "data": {"output": "ReferenceError: window is not defined"},
+            }
+        ],
+        "state": {
+            "route": "/api/test",
+        },
+    }
+    response = client.post("/api/capsules/", json=payload)
     assert response.status_code == 201
     res = response.json()
     assert res["success"] is True
@@ -145,12 +164,21 @@ def test_create_capsule_client_id(client):
     assert "timestamp" not in res["capsule"]
 
 def test_create_capsule_auto_id_and_redaction(client):
-    payload = dict(CANONICAL_PAYLOAD)
-    del payload["id"]
-    del payload["createdAt"]
-    payload["state"] = {"password": "very_secret_key"}
-
-    response = client.post("/api/capsules", json=payload)
+    payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
+        "source": "production",
+        "error": {
+            "name": "AuthError",
+            "message": "Unauthorized access",
+        },
+        "events": [],
+        "environment": {
+            "envVars": {
+                "DATABASE_URL": "postgres://...",
+                "API_SECRET_KEY": "very_secret_key",
+            }
+        },
+    }
+    response = client.post("/api/capsules/", json=payload)
     assert response.status_code == 201
     res = response.json()
     assert res["success"] is True
@@ -161,10 +189,12 @@ def test_create_capsule_auto_id_and_redaction(client):
     assert cap["state"]["password"] == "[REDACTED]"
 
 def test_create_capsule_duplicate_id(client):
-    payload = dict(CANONICAL_PAYLOAD)
-    payload["id"] = "dup-cap-001"
-    
-    res1 = client.post("/api/capsules", json=payload)
+    payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
+        "id": "dup-cap-001",
+        "source": "development",
+        "error": {"message": "Test error"},
+    }
+    res1 = client.post("/api/capsules/", json=payload)
     assert res1.status_code == 201
 
     res2 = client.post("/api/capsules", json=payload)
@@ -172,9 +202,12 @@ def test_create_capsule_duplicate_id(client):
     assert "already exists" in res2.json()["detail"]
 
 def test_get_capsule_by_id(client):
-    payload = dict(CANONICAL_PAYLOAD)
-    payload["id"] = "fetch-me-001"
-    client.post("/api/capsules", json=payload)
+    payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
+        "id": "fetch-me-001",
+        "source": "development",
+        "error": {"message": "Find this capsule"},
+    }
+    client.post("/api/capsules/", json=payload)
 
     # Found
     response = client.get("/api/capsules/fetch-me-001")
@@ -186,13 +219,9 @@ def test_get_capsule_by_id(client):
     assert notFound.status_code == 404
 
 def test_list_and_filter_capsules(client):
-    p1 = dict(CANONICAL_PAYLOAD, id="c-dev-1", source="development", status="detected")
-    p2 = dict(CANONICAL_PAYLOAD, id="c-dev-2", source="development", status="fixed")
-    p3 = dict(CANONICAL_PAYLOAD, id="c-prod-1", source="production", status="detected")
-    
-    client.post("/api/capsules", json=p1)
-    client.post("/api/capsules", json=p2)
-    client.post("/api/capsules", json=p3)
+    client.post("/api/capsules/", json={"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "c-dev-1", "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development", "status": "Detected", "error": {"message": "e1"}})
+    client.post("/api/capsules/", json={"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "c-dev-2", "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development", "status": "Fixed", "error": {"message": "e2"}})
+    client.post("/api/capsules/", json={"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "c-prod-1", "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "production", "status": "Detected", "error": {"message": "e3"}})
 
     # List all
     res_all = client.get("/api/capsules")
@@ -216,12 +245,16 @@ def test_list_and_filter_capsules(client):
     assert res_dev_fixed.json()["capsules"][0]["id"] == "c-dev-2"
 
 def test_update_capsule(client):
-    p1 = dict(CANONICAL_PAYLOAD, id="update-me-001", status="detected")
-    client.post("/api/capsules", json=p1)
+    client.post("/api/capsules/", json={
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "update-me-001",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development",
+        "status": "Detected",
+        "error": {"message": "Original error"},
+    })
 
-    patch_payload = {
-        "status": "investigating",
-        "ai": {
+    patch_payload = {"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, 
+        "status": "Investigating",
+        "aiAnalysis": {
             "summary": "Root cause identified.",
             "rootCause": "Null pointer in auth handler.",
             "suggestedFix": "Check if user object exists before property access.",
@@ -241,9 +274,7 @@ def test_update_capsule(client):
     assert err_res.status_code == 404
 
 def test_delete_capsule(client):
-    p1 = dict(CANONICAL_PAYLOAD, id="delete-me")
-    client.post("/api/capsules", json=p1)
-    
+    client.post("/api/capsules/", json={"createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "delete-me", "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development", "error": {"message": "e"}})
     del_res = client.delete("/api/capsules/delete-me")
     assert del_res.status_code == 200
     assert del_res.json()["success"] is True
@@ -261,8 +292,28 @@ def test_delete_capsule(client):
 # ==========================================
 
 def test_replay_endpoint(client):
-    p1 = dict(CANONICAL_PAYLOAD, id="replay-cap-001")
-    client.post("/api/capsules", json=p1)
+    import database
+    try:
+        database.get_subscriptions_collection().insert_one({
+            "id": "sub-x",
+            "workspaceId": "workspace-test-user-id",
+            "planId": "pro",
+            "status": "active",
+            "expiresAt": 9999999999999
+        })
+    except:
+        pass
+    client.post("/api/capsules/", json={
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "replay-cap-001",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "production",
+        "error": {"message": "UI crash"},
+        "events": [
+            {"timestamp": 1000, "type": "click", "source": "sdk", "data": {"btn": "submit"}},
+            {"timestamp": 2000, "type": "exception", "source": "sdk", "data": {"err": "boom"}},
+        ],
+        "state": {"route": "/checkout"},
+        "environment": {"browser": "Chrome"},
+    })
 
     res = client.post("/api/capsules/replay-cap-001/replay")
     assert res.status_code == 200
@@ -273,12 +324,33 @@ def test_replay_endpoint(client):
     assert data["replay"]["state"]["route"] == "/checkout"
 
 def test_compare_endpoint(client):
-    p1 = dict(CANONICAL_PAYLOAD, id="comp-1", createdAt=10000, status="detected")
-    p2 = dict(CANONICAL_PAYLOAD, id="comp-2", source="production", createdAt=25000, status="fixed")
-    p2["events"] = p1["events"] + p1["events"]
-    
-    client.post("/api/capsules", json=p1)
-    client.post("/api/capsules", json=p2)
+    import database
+    try:
+        database.get_subscriptions_collection().insert_one({
+            "id": "sub-x",
+            "workspaceId": "workspace-test-user-id",
+            "planId": "pro",
+            "status": "active",
+            "expiresAt": 9999999999999
+        })
+    except:
+        pass
+    client.post("/api/capsules/", json={
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "comp-1",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "development",
+        "timestamp": 10000,
+        "error": {"name": "TypeError", "message": "undefined reading x"},
+        "events": [{"type": "e1", "source": "vscode"}],
+        "status": "Detected",
+    })
+    client.post("/api/capsules/", json={
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "id": "comp-2",
+        "createdAt": 1000, "sessionId": "s", "environment": {"userAgent": "x", "platform": "x", "appVersion": "1", "url": "x", "referrer": "x", "screenWidth": 1, "screenHeight": 1, "language": "en", "timezone": "UTC"}, "source": "production",
+        "timestamp": 25000,
+        "error": {"name": "TypeError", "message": "undefined reading x"},
+        "events": [{"type": "e1", "source": "sdk"}, {"type": "e2", "source": "sdk"}],
+        "status": "Fixed",
+    })
 
     res = client.get("/api/capsules/compare/comp-1/comp-2")
     assert res.status_code == 200

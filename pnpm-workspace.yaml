@@ -1,0 +1,7 @@
+packages:
+  - "dashboard"
+  - "sdk"
+  - "extension"
+  - "packages/*"
+  - "demo/*"
+

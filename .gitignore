@@ -1,7 +1,11 @@
-﻿# Node / JS
+# Node / JS
 node_modules/
-.next/
 dist/
+build/
+*.vsix
+.DS_Store
+.next/
+coverage/
 *.log
 
 # Python
@@ -12,12 +16,11 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
 develop-eggs/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -28,8 +31,10 @@ wheels/
 
 # Environment / Secrets -- NEVER commit these
 .env
+.env.*
 .env.local
 .env.*.local
+!.env.example
 *.pem
 *.key
 secrets/
@@ -40,3 +45,60 @@ credentials/
 .vscode/
 *.swp
 *.swo
+
+# Scratch / debug / one-off scripts (not part of the product)
+trigger_bug*.py
+trigger_crash*.py
+trigger_status_update.py
+patch_*.py
+check_*.py
+fix_capsules.py
+cleanup_db.py
+inspect_db.py
+get_app.py
+get_real_apps.py
+get_schema.py
+run_integration.py
+auto_approve.py
+update_billing.py
+snap.py
+snap_home.py
+test_algo_fetch.py
+test_create.py
+test_http.py
+test_lookup.py
+backend/check_*.py
+backend/test_422.py
+backend/test_ai_fail.py
+backend/test_debug.py
+backend/test_http.py
+backend/test_purchase.py
+apps/dashboard/test-algo*.js
+apps/dashboard/test-algo*.ts
+apps/dashboard/test-pera.js
+demo-app/run_e2e.js
+demo-app/test_errors.js
+demo-app/test_runtime.js
+demo-app/trigger_demo.js
+
+# Root-level screenshot PNGs (browser session captures, not project assets)
+/added.png
+/cart.png
+/cart_v5.png
+/checkout.png
+/home.png
+/product.png
+/shop.png
+
+# Pytest cache
+.pytest_cache/
+
+# TypeScript incremental build cache (generated, not source)
+*.tsbuildinfo
+
+# VS Code extension test runner ephemeral data (generated at test time)
+.vscode-test/
+
+# Manus / agent tool artifacts (auto-generated, not part of source)
+.manus-logs/
+.freebuff/

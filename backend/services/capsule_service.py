@@ -43,6 +43,9 @@ def create_capsule(data: BugCapsuleCreate) -> Dict[str, Any]:
     # Ensure status default
     if not capsule_dict.get("status"):
         capsule_dict["status"] = CapsuleStatus.DETECTED.value
+        
+    if not capsule_dict.get("workspaceId"):
+        capsule_dict["workspaceId"] = "default-workspace-1"
 
     # Sanitize incoming payload
     sanitized = sanitize_data(capsule_dict)
@@ -65,6 +68,7 @@ def create_capsule(data: BugCapsuleCreate) -> Dict[str, Any]:
 
 
 def list_capsules(
+    workspace_id: str,
     source: Optional[str] = None,
     status: Optional[str] = None,
     limit: int = 50,
@@ -76,6 +80,7 @@ def list_capsules(
     collection = get_capsules_collection()
     query: Dict[str, Any] = {}
 
+    query["workspaceId"] = workspace_id
     if source:
         query["source"] = source
     if status:
@@ -98,18 +103,18 @@ def list_capsules(
     return total_count, capsules
 
 
-def get_capsule_by_id(capsule_id: str) -> Optional[Dict[str, Any]]:
+def get_capsule_by_id(capsule_id: str, workspace_id: str) -> Optional[Dict[str, Any]]:
     """Retrieves a single capsule by its public unique ID, excluding _id."""
     collection = get_capsules_collection()
-    return collection.find_one({"id": capsule_id}, {"_id": 0})
+    return collection.find_one({"id": capsule_id, "workspaceId": workspace_id}, {"_id": 0})
 
 
-def update_capsule(capsule_id: str, update_data: BugCapsuleUpdate) -> Dict[str, Any]:
+def update_capsule(capsule_id: str, update_data: BugCapsuleUpdate, workspace_id: str) -> Dict[str, Any]:
     """
     Updates allowed fields of a capsule (such as status, aiAnalysis, safe metadata).
     """
     collection = get_capsules_collection()
-    existing = collection.find_one({"id": capsule_id}, {"_id": 0})
+    existing = collection.find_one({"id": capsule_id, "workspaceId": workspace_id}, {"_id": 0})
     if not existing:
         raise CapsuleNotFoundError(f"Capsule with ID '{capsule_id}' not found.")
 
@@ -119,21 +124,21 @@ def update_capsule(capsule_id: str, update_data: BugCapsuleUpdate) -> Dict[str, 
 
     sanitized_updates = sanitize_data(updates)
 
-    collection.update_one({"id": capsule_id}, {"$set": sanitized_updates})
-    updated = collection.find_one({"id": capsule_id}, {"_id": 0})
+    collection.update_one({"id": capsule_id, "workspaceId": workspace_id}, {"$set": sanitized_updates})
+    updated = collection.find_one({"id": capsule_id, "workspaceId": workspace_id}, {"_id": 0})
     return updated or {}
 
 
-def delete_capsule(capsule_id: str) -> bool:
+def delete_capsule(capsule_id: str, workspace_id: str) -> bool:
     """Deletes a capsule by ID. Returns True if deleted, False if not found."""
     collection = get_capsules_collection()
-    result = collection.delete_one({"id": capsule_id})
+    result = collection.delete_one({"id": capsule_id, "workspaceId": workspace_id})
     return result.deleted_count > 0
 
 
-def get_replay_data(capsule_id: str) -> ReplayRepresentation:
+def get_replay_data(capsule_id: str, workspace_id: str) -> ReplayRepresentation:
     """Extracts structured timeline and state representation for replay."""
-    capsule = get_capsule_by_id(capsule_id)
+    capsule = get_capsule_by_id(capsule_id, workspace_id)
     if not capsule:
         raise CapsuleNotFoundError(f"Capsule with ID '{capsule_id}' not found.")
 
@@ -144,13 +149,13 @@ def get_replay_data(capsule_id: str) -> ReplayRepresentation:
     )
 
 
-def compare_capsules(capsule_a_id: str, capsule_b_id: str) -> CapsuleComparison:
+def compare_capsules(capsule_a_id: str, capsule_b_id: str, workspace_id: str) -> CapsuleComparison:
     """Generates structured comparison data between two capsules."""
-    capsule_a = get_capsule_by_id(capsule_a_id)
+    capsule_a = get_capsule_by_id(capsule_a_id, workspace_id)
     if not capsule_a:
         raise CapsuleNotFoundError(f"Capsule '{capsule_a_id}' not found.")
 
-    capsule_b = get_capsule_by_id(capsule_b_id)
+    capsule_b = get_capsule_by_id(capsule_b_id, workspace_id)
     if not capsule_b:
         raise CapsuleNotFoundError(f"Capsule '{capsule_b_id}' not found.")
 

@@ -1,0 +1,30 @@
+{
+  "name": "ctrlplusz-for-bugs",
+  "private": true,
+  "workspaces": [
+    "sdk",
+    "packages/*",
+    "demo/bytecart",
+    "dashboard",
+    "extension",
+    "backend"
+  ],
+  "scripts": {
+    "sdk:build": "npm run build --workspace=sdk",
+    "sdk:test": "npm run test:run --workspace=sdk",
+    "sdk:typecheck": "npm run typecheck --workspace=sdk",
+    "dev": "npm run backend:start",
+    "demo:bug": "node examples/demo-bug.js",
+    "demo:seed": "node scripts/seed-demo.js",
+    "demo": "node scripts/seed-demo.js",
+    "backend:start": "cd backend && uvicorn main:app --reload",
+    "backend:test": "pytest backend/",
+    "extension:compile": "npm run compile --prefix extension",
+    "extension:test": "npm test --prefix extension",
+    "extension:package": "npm run package:vsix --prefix extension",
+    "test": "npm run backend:test && npm test --prefix extension"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

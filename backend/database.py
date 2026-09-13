@@ -159,6 +159,36 @@ def get_capsules_collection():
     return db["capsules"]
 
 
+
+def get_users_collection():
+    db = get_database()
+    return db["users"]
+
+def get_workspaces_collection():
+    db = get_database()
+    return db["workspaces"]
+
+def get_plans_collection():
+    db = get_database()
+    return db["plans"]
+
+def get_subscriptions_collection():
+    db = get_database()
+    return db["subscriptions"]
+
+def get_payments_collection():
+    db = get_database()
+    return db["payments"]
+
+
+def get_credit_wallets_collection():
+    db = get_database()
+    return db["credit_wallets"]
+
+def get_credit_transactions_collection():
+    db = get_database()
+    return db["credit_transactions"]
+
 def check_connection() -> bool:
     """
     Pings the MongoDB server to verify active connectivity.
@@ -183,7 +213,7 @@ def check_connection() -> bool:
 
 def init_indexes() -> bool:
     """
-    Initializes required indexes on the 'capsules' collection if MongoDB is connected.
+    Initializes required indexes on all collections if MongoDB is connected.
     """
     try:
         if not check_connection():
@@ -195,8 +225,37 @@ def init_indexes() -> bool:
         collection.create_index([("createdAt", DESCENDING)], name="idx_capsule_createdAt")
         collection.create_index([("source", ASCENDING)], name="idx_capsule_source")
         collection.create_index([("status", ASCENDING)], name="idx_capsule_status")
+        
+        users_col = get_users_collection()
+        users_col.create_index([("id", ASCENDING)], unique=True, name="idx_user_id")
+        
+        workspaces_col = get_workspaces_collection()
+        workspaces_col.create_index([("id", ASCENDING)], unique=True, name="idx_workspace_id")
+        
+        plans_col = get_plans_collection()
+        plans_col.create_index([("id", ASCENDING)], unique=True, name="idx_plan_id")
+        
+        subs_col = get_subscriptions_collection()
+        subs_col.create_index([("id", ASCENDING)], unique=True, name="idx_subscription_id")
+        subs_col.create_index([("workspaceId", ASCENDING)], name="idx_subscription_workspace")
+        
+        payments_col = get_payments_collection()
+        payments_col.create_index([("id", ASCENDING)], unique=True, name="idx_payment_id")
+        payments_col.create_index([("transactionId", ASCENDING)], unique=True, name="idx_payment_txid")
+
+        credit_wallets_col = get_credit_wallets_collection()
+        credit_wallets_col.create_index([("userId", ASCENDING)], unique=True, name="idx_credit_wallet_user")
+        
+        credit_transactions_col = get_credit_transactions_collection()
+        credit_transactions_col.create_index([("id", ASCENDING)], unique=True, name="idx_credit_transaction_id")
+        credit_transactions_col.create_index([("userId", ASCENDING), ("createdAt", DESCENDING)], name="idx_credit_transaction_user_date")
+        credit_transactions_col.create_index([("referenceId", ASCENDING), ("type", ASCENDING)], unique=True, name="idx_credit_transaction_reference", partialFilterExpression={"referenceId": {"$exists": True, "$ne": None}})
+
+        
         logger.info("MongoDB indexes verified/created successfully.")
         return True
     except Exception as e:
         logger.warning("Could not initialize MongoDB indexes: %s", type(e).__name__)
         return False
+
+

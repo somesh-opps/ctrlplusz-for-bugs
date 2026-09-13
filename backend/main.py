@@ -8,6 +8,9 @@ import database
 from config import CORS_ORIGINS
 from database import init_indexes
 from routes.capsules import router as capsules_router
+from routes.applications import router as applications_router
+from routes.billing import router as billing_router
+from fastapi import Request
 
 # Configure logging
 logging.basicConfig(
@@ -52,6 +55,10 @@ app.add_middleware(
 
 # Mount Bug Capsule routes
 app.include_router(capsules_router)
+app.include_router(applications_router, prefix="/api/applications")
+app.include_router(billing_router)
+
+
 
 
 @app.get(
