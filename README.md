@@ -6,6 +6,8 @@
 </p>
 
 <p align="center">
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="docs/DEVELOPER_GUIDE.md"><strong>Developer Guide (Full Spec)</strong></a> •
   <a href="#-why-bug-replay">Why Bug Replay?</a> •
   <a href="#-core-workflow">Core Workflow</a> •
   <a href="#-features">Features</a> •
@@ -15,6 +17,38 @@
 </p>
 
 ---
+
+> 📖 **Official Developer Integration Guide**: For exhaustive documentation on Browser SDK integration, VS Code extension setup, data contracts, AI credit mechanics, Algorand payments, and troubleshooting, read the **[Comprehensive Developer Guide (docs/DEVELOPER_GUIDE.md)](docs/DEVELOPER_GUIDE.md)**.
+
+---
+
+## ⚡ Quick Start
+
+### 1. Install Monorepo Dependencies
+```bash
+pnpm install
+```
+
+### 2. Start Core Services
+```bash
+# Terminal 1: Core FastAPI Backend (:8000)
+cd backend && uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+# Terminal 2: Next.js Dashboard (:3000)
+cd dashboard && pnpm dev
+
+# Terminal 3: ByteCart Backend (:8001)
+cd demo/bytecart && .venv/bin/uvicorn server.app.main:app --host 0.0.0.0 --port 8001 --reload
+
+# Terminal 4: ByteCart Frontend (:5173)
+cd demo/bytecart && pnpm dev
+```
+
+### 3. Service URLs
+- **Next.js Dashboard**: `http://localhost:3000`
+- **FastAPI API & Docs**: `http://localhost:8000` (docs at `/docs`)
+- **ByteCart Storefront**: `http://localhost:5173`
+- **ByteCart Payment Server**: `http://localhost:8001`
 
 ## ✨ What is Ctrl+Z for Bugs?
 
