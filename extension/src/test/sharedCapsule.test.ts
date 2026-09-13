@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as http from 'http';
 import * as vscode from 'vscode';
-import { fusionixClient } from '../api/fusionixClient';
+import { ctrlplusClient } from '../api/ctrlplusClient';
 import { createBugCapsule } from '../capsule/bugCapsuleService';
 import { formatBugCapsule } from '../capsule/capsuleViewer';
 import { buildReplayTimeline } from '../replay/replayTimelineBuilder';
@@ -147,7 +147,7 @@ suite('Phase 3D — Shared Bug Capsule Integration Test Suite', () => {
         const port = (server.address() as { port: number }).port;
 
         // Configure test client
-        const testClient = new (fusionixClient.constructor as new () => typeof fusionixClient)();
+        const testClient = new (ctrlplusClient.constructor as new () => typeof ctrlplusClient)();
         (testClient as unknown as { getBaseUrl: () => string }).getBaseUrl = () => `http://127.0.0.1:${port}`;
         (testClient as unknown as { getApiKey: () => string }).getApiKey = () => 'test-dev-key-xyz';
 
@@ -184,7 +184,7 @@ suite('Phase 3D — Shared Bug Capsule Integration Test Suite', () => {
         await new Promise<void>(resolve => server.listen(0, resolve));
         const port = (server.address() as { port: number }).port;
 
-        const testClient = new (fusionixClient.constructor as new () => typeof fusionixClient)();
+        const testClient = new (ctrlplusClient.constructor as new () => typeof ctrlplusClient)();
         (testClient as unknown as { getBaseUrl: () => string }).getBaseUrl = () => `http://127.0.0.1:${port}`;
 
         const sampleCapsule = createBugCapsule({
@@ -203,7 +203,7 @@ suite('Phase 3D — Shared Bug Capsule Integration Test Suite', () => {
     });
 
     test('7. No hardcoded secrets in extension configuration', () => {
-        const config = vscode.workspace.getConfiguration('fusionix');
+        const config = vscode.workspace.getConfiguration('ctrlplusz');
         const configuredKey = config.get<string>('apiKey', '');
         // Must not contain any default hardcoded tokens
         assert.ok(

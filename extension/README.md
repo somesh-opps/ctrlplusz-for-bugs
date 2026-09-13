@@ -21,27 +21,30 @@
 
 All commands are available via the VS Code Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`):
 
-- **Ctrl+Z for Bugs: Start Terminal Monitoring** (`fusionix.startMonitoring`)
-- **Ctrl+Z for Bugs: Stop Terminal Monitoring** (`fusionix.stopMonitoring`)
-- **Ctrl+Z for Bugs: Show Last Bug Capsule** (`fusionix.showLastError`)
-- **Ctrl+Z for Bugs: Analyze Last Bug Capsule with AI** (`fusionix.analyzeLastBug`)
-- **Ctrl+Z for Bugs: Sync Last Bug Capsule** (`fusionix.syncLastBug`)
-- **Ctrl+Z for Bugs: Replay Last Bug** (`fusionix.replayLastBug`)
+- **Ctrl+Z for Bugs: Start Terminal Monitoring** (`ctrlplusz.startMonitoring`)
+- **Ctrl+Z for Bugs: Stop Terminal Monitoring** (`ctrlplusz.stopMonitoring`)
+- **Ctrl+Z for Bugs: Show Last Bug Capsule** (`ctrlplusz.showLastError`)
+- **Ctrl+Z for Bugs: Analyze Last Bug Capsule with AI** (`ctrlplusz.analyzeLastBug`)
+- **Ctrl+Z for Bugs: Sync Last Bug Capsule** (`ctrlplusz.syncLastBug`)
+- **Ctrl+Z for Bugs: Replay Last Bug** (`ctrlplusz.replayLastBug`)
+- **Ctrl+Z for Bugs: Find Correlated Bugs (Dev ↔ Prod)** (`ctrlplusz.findCorrelations`)
+- **Ctrl+Z for Bugs: Open Bug Replay Panel** (`ctrlplusz.openBugPanel`)
 
 ---
 
 ## Extension Settings
 
-This extension contributes the following configuration setting:
+This extension contributes the following configuration settings:
 
-- `fusionix.backendUrl`: URL of the Ctrl+Z for Bugs backend service (default: `http://localhost:3000`).
+- `ctrlplusz.backendUrl`: URL of the Ctrl+Z for Bugs backend service (default: `http://localhost:8000`).
+- `ctrlplusz.apiKey`: API key for syncing bug capsules to Ctrl+Z for Bugs backend.
 
 ---
 
 ## Requirements
 
 - VS Code version `^1.90.0` or later.
-- Ctrl+Z for Bugs backend service running (default `http://localhost:3000`).
+- Ctrl+Z for Bugs backend service running (default `http://localhost:8000`).
 
 ---
 

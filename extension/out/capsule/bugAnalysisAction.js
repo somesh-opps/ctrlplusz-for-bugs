@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.analyzeBugCapsule = analyzeBugCapsule;
 const vscode = __importStar(require("vscode"));
-const fusionixClient_1 = require("../api/fusionixClient");
+const ctrlplusClient_1 = require("../api/ctrlplusClient");
 const analysisWebview_1 = require("../ui/analysisWebview");
 const bugCapsuleStore_1 = require("./bugCapsuleStore");
 async function analyzeBugCapsule(targetCapsule, options = {}) {
@@ -67,13 +67,13 @@ async function analyzeBugCapsule(targetCapsule, options = {}) {
         cancellable: false
     }, async () => {
         // Ensure capsule is on the backend first
-        const sendRes = await fusionixClient_1.fusionixClient.sendCapsule(capsule);
+        const sendRes = await ctrlplusClient_1.ctrlplusClient.sendCapsule(capsule);
         if (!sendRes.success && (sendRes.error?.includes('ECONNREFUSED') || sendRes.error?.includes('Failed to connect'))) {
             channel.appendLine(`[Ctrl+Z for Bugs Error]: Backend unavailable.`);
             vscode.window.showErrorMessage('Ctrl+Z for Bugs: Backend unavailable.');
             return;
         }
-        const result = await fusionixClient_1.fusionixClient.analyzeCapsule(capsule.id);
+        const result = await ctrlplusClient_1.ctrlplusClient.analyzeCapsule(capsule.id);
         if (!result.success || !result.analysis) {
             const errStr = result.error || 'Unknown analysis failure';
             channel.appendLine(`[Ctrl+Z for Bugs AI Error]: ${errStr}`);

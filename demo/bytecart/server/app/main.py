@@ -47,6 +47,25 @@ app.include_router(health.router)
 app.include_router(reset.router)
 
 
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc):
+    import sys
+    import traceback
+    print(f"[ERROR] Unhandled exception on {request.method} {request.url.path}: {exc}", file=sys.stderr)
+    traceback.print_exc(file=sys.stderr)
+    from fastapi.responses import JSONResponse
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An unexpected error occurred. Please try again.",
+            },
+        },
+    )
+
+
 @app.get("/")
 def root():
     return {

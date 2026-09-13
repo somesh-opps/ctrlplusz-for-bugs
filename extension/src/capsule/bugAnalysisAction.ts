@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { fusionixClient } from '../api/fusionixClient';
+import { ctrlplusClient } from '../api/ctrlplusClient';
 import { BugCapsule } from '../models/bugCapsule';
 import { AnalysisWebviewPanel } from '../ui/analysisWebview';
 import { bugCapsuleStore } from './bugCapsuleStore';
@@ -45,14 +45,14 @@ export async function analyzeBugCapsule(
         },
         async () => {
             // Ensure capsule is on the backend first
-            const sendRes = await fusionixClient.sendCapsule(capsule);
+            const sendRes = await ctrlplusClient.sendCapsule(capsule);
             if (!sendRes.success && (sendRes.error?.includes('ECONNREFUSED') || sendRes.error?.includes('Failed to connect'))) {
                 channel.appendLine(`[Ctrl+Z for Bugs Error]: Backend unavailable.`);
                 vscode.window.showErrorMessage('Ctrl+Z for Bugs: Backend unavailable.');
                 return;
             }
 
-            const result = await fusionixClient.analyzeCapsule(capsule.id);
+            const result = await ctrlplusClient.analyzeCapsule(capsule.id);
             if (!result.success || !result.analysis) {
                 const errStr = result.error || 'Unknown analysis failure';
                 channel.appendLine(`[Ctrl+Z for Bugs AI Error]: ${errStr}`);

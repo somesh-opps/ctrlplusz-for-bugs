@@ -16,7 +16,7 @@
 7. [Part 7 — The Bug Capsule Data Contract](#part-7--the-bug-capsule-data-contract)
 8. [Part 8 — Replay Implementation Explained](#part-8--replay-implementation-explained)
 9. [Part 9 — AI Services & Credits System](#part-9--ai-services--credits-system)
-10. [Part 10 — Algorand Micropayments](#part-10--algorand-micropayments)
+10. [Part 10 — Algorand Micropayments (TestNet Only)](#part-10--algorand-micropayments-testnet-only)
 11. [Part 11 — Security & Data Privacy](#part-11--security--data-privacy)
 12. [Part 12 — ByteCart Reference Implementation](#part-12--bytecart-reference-implementation)
 13. [Part 13 — Local Development Setup](#part-13--local-development-setup)
@@ -36,11 +36,11 @@
 
 Standard application monitoring tools (APMs, error trackers) tell developers *that* an exception occurred and attach a stack trace. However, stack traces alone rarely explain *why* the system entered an invalid state or *what exact sequence of actions* led to the crash.
 
-Ctrl+Z for Bugs captures the complete runtime context surrounding a failure into a structured, portable, and verifiable artifact called a **Bug Capsule**.
+Ctrl+Z for Bugs captures the complete runtime context surrounding a failure into a structured evidence package and portable debugging artifact called a **Bug Capsule**.
 
 ### The Bug Capsule Concept
 
-A **Bug Capsule** is an immutable snapshot of all causal evidence collected during a failure event:
+A **Bug Capsule** is a structured evidence package and portable debugging artifact uniting all causal data collected during a failure event:
 - **Error Metadata**: Exception name, message, stack trace, and exact file/line/column coordinates.
 - **Event Stream**: Precursor DOM clicks, text inputs, route navigations, console logs, and custom breadcrumbs.
 - **Application State**: Dynamic client state snapshot captured at the moment of failure.
@@ -48,6 +48,9 @@ A **Bug Capsule** is an immutable snapshot of all causal evidence collected duri
 - **Runtime Environment**: Browser version, operating system, viewport size, language, and system architecture.
 - **Development Context**: Local terminal output, source code snippets, active Git branch, commit hash, and working tree diff hunks.
 - **AI Analysis**: Root cause identification, plain-English explanation, confidence score, and proposed code diffs.
+
+> [!NOTE]
+> Bug capsules are dynamic entities stored in the backend REST service. Their lifecycle status advances through explicit stages (`detected` → `investigating` → `fix_proposed` → `fixed` → `verified` / `archived`), and their metadata can be updated or pruned via `PATCH /api/capsules/{id}` and `DELETE /api/capsules/{id}`.
 
 ### The 5-Stage Lifecycle
 
@@ -59,7 +62,7 @@ flowchart LR
     D --> E["5. FIX"]
 ```
 
-1. **CAPTURE**: Telemetry is non-invasively gathered from the running frontend via the lightweight Browser SDK (`@ctrlplus/bug-replay-sdk`) or from the local development environment via the VS Code Extension (`ctrlz-for-bugs`).
+1. **CAPTURE**: Telemetry is gathered from the running frontend via the Browser SDK (`@ctrlplus/bug-replay-sdk`) or from the local development environment via the VS Code Extension (`ctrlz-for-bugs`).
 2. **CORRELATE**: The platform compares production crashes with development failures, using error signatures, stack traces, and code coordinates to bridge production anomalies with local codebases.
 3. **UNDERSTAND**: An AI analyzer investigates the combined evidence (error, timeline, source snippet, git diff) to derive the root cause and generate a fix proposal.
 4. **REPLAY**: Developers step through an interactive, chronological reproduction timeline representing user actions, network calls, and state transitions leading up to the crash point.
@@ -69,9 +72,9 @@ flowchart LR
 
 | Responsibility | Production Layer (Browser SDK) | Development Layer (VS Code Extension) |
 |---|---|---|
-| **Primary Goal** | Capture end-user telemetry unobtrusively | Capture compiler, build, and runtime terminal errors |
+| **Primary Goal** | Capture end-user telemetry during runtime failures | Capture compiler, build, and runtime terminal errors in IDE |
 | **Data Produced** | DOM interactions, navigation, client state, network calls | Terminal stdout/stderr, stack traces, source files, Git diffs |
-| **Privacy Constraints** | High — inputs and sensitive tokens are strictly redacted | Low — local source paths and development environment flags |
+| **Privacy Handling** | Inputs and known sensitive tokens are redacted | Local source paths and development environment flags |
 | **Ingestion Target** | `POST /api/capsules` with Application API Key | `POST /api/capsules` with Application API Key |
 
 ---
@@ -91,7 +94,7 @@ flowchart TD
     subgraph DeveloperEnvironment["Developer Workstation (Local IDE)"]
         VSCode["VS Code IDE"]
         TerminalWatcher["Terminal Shell Watcher"]
-        ExtAPI["FusionixClient (Extension)"]
+        ExtAPI["CtrlPlusClient (Extension)"]
         VSCode --> TerminalWatcher
         TerminalWatcher --> ExtAPI
     end
@@ -139,7 +142,7 @@ flowchart TD
     ExtAPI -->|"POST /api/capsules (X-API-Key)"| FastAPI
     FastAPI --> MongoDB
     NextDashboard -->|"GET/POST /api/capsules (Bearer JWT)"| FastAPI
-    NextDashboard -->|"Algorand Txn Verification"| BillingRouter
+    NextDashboard -->|"Algorand TestNet Txn Verification"| BillingRouter
 ```
 
 ### Port Allocation
@@ -155,26 +158,32 @@ flowchart TD
 
 ## Part 3 — Browser SDK Integration Guide
 
-The browser telemetry package is published as **`@ctrlplus/bug-replay-sdk`** (`v0.1.0`).
+The browser telemetry package is located in `sdk/` and named **`@ctrlplus/bug-replay-sdk`** (`v0.1.0`).
 
-### 1. Installation
+> [!IMPORTANT]
+> **Package Distribution & Monorepo Status**:
+> `@ctrlplus/bug-replay-sdk` is an **internal monorepo/workspace package** and is **not published to the public npm registry**.
+> - **Within this monorepo** (e.g., in `demo/bytecart/` or `dashboard/`), declare it as a workspace dependency:
+>   ```json
+>   "dependencies": {
+>     "@ctrlplus/bug-replay-sdk": "workspace:*"
+>   }
+>   ```
+> - **For external applications**, build the package locally:
+>   ```bash
+>   pnpm --filter @ctrlplus/bug-replay-sdk build
+>   ```
+>   and install it via local file or directory reference:
+>   ```bash
+>   pnpm add /path/to/ctrlplusz-for-bugs/sdk
+>   # or
+>   npm install /path/to/ctrlplusz-for-bugs/sdk
+>   ```
+> *(Standard registry `npm install @ctrlplus/bug-replay-sdk` commands only apply if the package is published to an external npm registry in the future).*
 
-Install the package into your web project:
+### 1. Configuration Options
 
-```bash
-# Using pnpm
-pnpm add @ctrlplus/bug-replay-sdk
-
-# Using npm
-npm install @ctrlplus/bug-replay-sdk
-
-# Using yarn
-yarn add @ctrlplus/bug-replay-sdk
-```
-
-### 2. Configuration Options
-
-The SDK accepts a `BugReplayConfig` object:
+The SDK constructor accepts a `BugReplayConfig` object:
 
 ```typescript
 export interface BugReplayConfig {
@@ -191,7 +200,7 @@ export interface BugReplayConfig {
 }
 ```
 
-### 3. Framework Integrations
+### 2. Framework Integrations
 
 #### A. Vanilla JavaScript / TypeScript
 
@@ -212,7 +221,7 @@ bugReplay.init();
 
 #### B. React 18 / 19 (Vite)
 
-In your application root (e.g., `src/main.tsx`):
+In your application entry point (e.g., `src/main.tsx`):
 
 ```tsx
 import { createRoot } from 'react-dom/client';
@@ -278,7 +287,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-### 4. Advanced SDK Features
+### 3. Advanced SDK Features
 
 #### Capturing Application State
 Register a state provider callback. When an unhandled error occurs, the SDK invokes this callback to attach a state snapshot to the capsule:
@@ -357,7 +366,7 @@ To create an application:
    - **Description**: Optional service notes
 
 ### 3. API Keys
-Upon creation, the backend generates a secure, collision-resistant API key:
+Upon creation, the backend generates a secure API key:
 - **Format**: `brk_<32 url-safe random characters>` (e.g., `brk_7f8a9b2c3d4e5f60718293a4b5c6d7e8...`)
 - **Storage**: Stored in the `applications` collection in MongoDB.
 - **Display**: Shown unmasked only once upon creation. In subsequent dashboard views, it is masked as:
@@ -384,7 +393,10 @@ The backend authentication middleware:
 
 ## Part 5 — VS Code Extension Installation & Workflow
 
-The development companion extension is published under the identifier **`ctrlplusz.ctrlz-for-bugs`**.
+The development companion extension is identified as **`ctrlplusz.ctrlz-for-bugs`**.
+
+> [!NOTE]
+> The extension is packaged and installed locally via a `.vsix` archive and is **not published to the public VS Code Marketplace**.
 
 ### 1. Build and Package the VSIX Locally
 
@@ -422,26 +434,26 @@ In your VS Code `settings.json`:
 
 ```json
 {
-  "fusionix.backendUrl": "http://localhost:8000",
-  "fusionix.apiKey": "brk_your_application_api_key"
+  "ctrlplusz.backendUrl": "http://localhost:8000",
+  "ctrlplusz.apiKey": "brk_your_application_api_key"
 }
 ```
 
-- `fusionix.backendUrl`: The URL of the FastAPI ingestion service (default: `http://localhost:8000`).
-- `fusionix.apiKey`: Application key for synchronizing local bug capsules with your workspace.
+- `ctrlplusz.backendUrl`: The URL of the FastAPI ingestion service (default: `http://localhost:8000`).
+- `ctrlplusz.apiKey`: Application key for synchronizing local bug capsules with your workspace.
 
 ### 4. Registered Extension Commands
 
 | Command Identifier | Command Palette Title | Description |
 |---|---|---|
-| `fusionix.startMonitoring` | `Ctrl+Z for Bugs: Start Terminal Monitoring` | Attaches listener to all active integrated terminal shell executions |
-| `fusionix.stopMonitoring` | `Ctrl+Z for Bugs: Stop Terminal Monitoring` | Pauses terminal monitoring and detaches execution listeners |
-| `fusionix.showLastError` | `Ctrl+Z for Bugs: Show Last Bug Capsule` | Displays the most recently captured local bug capsule with action buttons |
-| `fusionix.analyzeLastBug` | `Ctrl+Z for Bugs: Analyze Last Bug Capsule with AI` | Dispatches the active capsule to the AI service for root-cause analysis |
-| `fusionix.syncLastBug` | `Ctrl+Z for Bugs: Sync Last Bug Capsule` | Explicitly synchronizes the local capsule with the FastAPI backend |
-| `fusionix.replayLastBug` | `Ctrl+Z for Bugs: Replay Last Bug` | Opens the interactive Webview timeline player inside VS Code |
-| `fusionix.findCorrelations` | `Ctrl+Z for Bugs: Find Correlated Bugs (Dev ↔ Prod)` | Queries backend for production capsules matching the local failure |
-| `fusionix.openBugPanel` | `Ctrl+Z for Bugs: Open Bug Replay Panel` | Opens the full-featured diagnostic inspection panel |
+| `ctrlplusz.startMonitoring` | `Ctrl+Z for Bugs: Start Terminal Monitoring` | Attaches listener to all active integrated terminal shell executions |
+| `ctrlplusz.stopMonitoring` | `Ctrl+Z for Bugs: Stop Terminal Monitoring` | Pauses terminal monitoring and detaches execution listeners |
+| `ctrlplusz.showLastError` | `Ctrl+Z for Bugs: Show Last Bug Capsule` | Displays the most recently captured local bug capsule with action buttons |
+| `ctrlplusz.analyzeLastBug` | `Ctrl+Z for Bugs: Analyze Last Bug Capsule with AI` | Dispatches the active capsule to the AI service for root-cause analysis |
+| `ctrlplusz.syncLastBug` | `Ctrl+Z for Bugs: Sync Last Bug Capsule` | Explicitly synchronizes the local capsule with the FastAPI backend |
+| `ctrlplusz.replayLastBug` | `Ctrl+Z for Bugs: Replay Last Bug` | Opens the interactive Webview timeline player inside VS Code |
+| `ctrlplusz.findCorrelations` | `Ctrl+Z for Bugs: Find Correlated Bugs (Dev ↔ Prod)` | Queries backend for production capsules matching the local failure |
+| `ctrlplusz.openBugPanel` | `Ctrl+Z for Bugs: Open Bug Replay Panel` | Opens the full-featured diagnostic inspection panel |
 
 ### 5. Terminal Error Detection Engine
 
@@ -449,7 +461,7 @@ The extension uses VS Code's `vscode.window.onDidStartTerminalShellExecution` an
 1. **Real-Time Stream Interception**: Monitors terminal stdout/stderr for crash indicators (e.g., `Traceback (most recent call last):`, `Uncaught TypeError:`, `KeyError:`, `AssertionError`).
 2. **Stack & Source Extraction**: Parses error names, messages, relative file paths, and line numbers. It extracts the surrounding source code lines directly from your local workspace file.
 3. **Git Context Association**: Queries the active workspace repository to capture branch name, commit hash, dirty status, and working tree diff hunks.
-4. **Instant Action Prompts**: When a crash occurs, a toast appears with options:
+4. **Instant Action Prompts**: When a crash occurs, a notification appears with options:
    - **`▶ Replay Bug`**: Opens the step-by-step event replay.
    - **`🤖 Analyze Bug`**: Triggers AI root-cause analysis.
    - **`Open Error Location`**: Jumps directly to the failing line in the editor.
@@ -710,7 +722,7 @@ export interface BugCapsule {
 ### Discrete Event Telemetry vs. Video Recording
 
 Traditional session replay tools often record DOM mutations or stream compressed video canvases (e.g. mp4, webm). This approach has significant drawbacks:
-- **Massive Bandwidth & Storage**: Multi-megabyte payloads for short sessions.
+- **High Bandwidth & Storage Overhead**: Multi-megabyte payloads for short sessions.
 - **Opacity**: Pixels cannot be queried, filtered, or correlated with Git commits or stack traces.
 - **Privacy Liabilities**: Sensitive customer input can accidentally leak via visual capture.
 
@@ -720,15 +732,15 @@ Traditional session replay tools often record DOM mutations or stream compressed
 Visual Video Streaming                Ctrl+Z Discrete Event Telemetry
 ┌─────────────────────────┐           ┌────────────────────────────────┐
 │ Screen Pixels (MBs)     │           │ Causal JSON Sequence (<50KB)   │
-│ Cannot inspect state    │    VS     │ Exact state snapshots          │
-│ Blurred text            │           │ Fully sanitized, zero leak     │
+│ Cannot inspect state    │    VS     │ Structured state snapshots     │
+│ Blurred text            │           │ Recursive sensitive key filter │
 │ Video player required   │           │ Step-by-step interactive scrub │
 └─────────────────────────┘           └────────────────────────────────┘
 ```
 
 ### Timeline Reconstruction Mechanism
 
-When a developer clicks **Replay Failure** in the Dashboard or runs `fusionix.replayLastBug` in VS Code:
+When a developer clicks **Replay Failure** in the Dashboard or runs `ctrlplusz.replayLastBug` in VS Code:
 1. The replay viewer requests the capsule's discrete event sequence via `POST /api/capsules/{id}/replay`.
 2. The UI reconstructs an interactive playback timeline:
    - **Step forward / backward**: Scrub through individual user clicks, inputs, and navigations.
@@ -741,10 +753,16 @@ When a developer clicks **Replay Failure** in the Dashboard or runs `fusionix.re
 
 ### 1. AI Provider Engine
 
-The AI subsystem is located in `backend/services/ai_service.py`. It uses an **OpenAI-compatible client** supporting:
-- **Groq**: Configured via `GROQ_API_KEY` and `GROQ_MODEL` (e.g. `openai/gpt-oss-120b` or `llama3-8b-8192`).
-- **OpenAI**: Configured via `OPENAI_API_KEY` and `OPENAI_MODEL` (`gpt-4o-mini`).
-- **Google Gemini**: Configured via `GEMINI_API_KEY` (using OpenAI compatibility mode).
+The AI subsystem is located in `backend/services/ai_service.py`. It uses an **OpenAI-compatible client** (`OpenAICompatibleProvider`) that dispatches completions to any conforming chat completions endpoint.
+
+- **Active Local Development Provider**: In this repository's default configuration (`backend/.env`), AI analysis is configured to run via **Groq**:
+  - `GROQ_API_KEY`: Defined in `backend/.env`
+  - `GROQ_MODEL`: `openai/gpt-oss-120b` (or `llama3-8b-8192`)
+- **Supported Alternate Providers**: The provider abstraction in `backend/services/ai_service.py` natively supports other backends when corresponding environment variables are supplied:
+  - **OpenAI**: Configured via `OPENAI_API_KEY` and `OPENAI_MODEL` (default: `gpt-4o-mini`).
+  - **Google Gemini**: Configured via `GEMINI_API_KEY` (using Gemini's OpenAI-compatible endpoint).
+  - **Custom OpenAI-compatible endpoints**: Configured via `CTRLPLUSZ_AI_API_KEY` and `CTRLPLUSZ_AI_BASE_URL`.
+  - **Mock Provider**: Enabled when `CTRLPLUSZ_AI_MOCK=true` (returns static test fixtures for offline development).
 
 ### 2. Analysis Output Contract
 
@@ -790,13 +808,18 @@ Located in `backend/services/billing_service.py`:
   )
   ```
 - If the user has insufficient credits, the API immediately returns HTTP `402 Payment Required`.
-- **Automatic Refund Guarantee**: If the external AI provider fails or times out, the backend automatically refunds the deducted credits to the user's wallet with transaction type `refund`.
+- **Automatic Balance Refund**: If the external AI provider fails or times out, the backend automatically refunds the deducted credits to the user's wallet with transaction type `refund`.
 
 ---
 
-## Part 10 — Algorand Micropayments
+## Part 10 — Algorand Micropayments (TestNet Only)
 
-Users can top up their AI credit balance using **Algorand TestNet micropayments** via **Pera Wallet**.
+> [!WARNING]
+> **TestNet Demonstration Only**:
+> All payment functionality in Ctrl+Z for Bugs is strictly implemented for the **Algorand TestNet**.
+> - The backend enforces `config.ALGORAND_NETWORK == "testnet"` and rejects any transaction not matching the TestNet genesis hash (`SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=`).
+> - Payments use simulated TestNet ALGO obtained from free community dispensers.
+> - **NEVER** use real mainnet ALGO or production wallet seeds.
 
 ### 1. Network Specifications
 
@@ -853,7 +876,7 @@ sequenceDiagram
 
 ## Part 11 — Security & Data Privacy
 
-The SDK and backend incorporate a multi-stage data protection pipeline to guarantee sensitive customer data never leaves the client unredacted.
+The SDK and backend incorporate a multi-stage data protection pipeline designed to sanitize and redact known sensitive customer data patterns (passwords, tokens, API keys, cookies, payment credentials) before transmission and ingestion.
 
 ### 1. Client-Side Sanitization (`sdk/src/sanitize.ts`)
 
@@ -870,6 +893,9 @@ const SENSITIVE_KEYS = new Set([
 - Keys matching these patterns (case-insensitive, ignoring hyphens and underscores) have their values replaced with `[REDACTED]`.
 - Circular object references are resolved using a `WeakSet` to prevent infinite loops (`[Circular]`).
 - Maximum serialization depth is capped at 10 levels (`[MAX_DEPTH]`).
+
+> [!NOTE]
+> **Heuristic Scope**: Client-side sanitization performs recursive keyword matching against standard credential and token fields. Developers must avoid deliberately logging unredacted sensitive customer payloads in custom state providers.
 
 ### 2. Server-Side Redaction (`backend/services/sanitizer.py`)
 
@@ -1004,6 +1030,8 @@ pip install -r server/requirements.txt
 uvicorn server.app.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
+*(Alternatively, run `pnpm run dev:server` from `demo/bytecart`).*
+
 #### Terminal 4 — ByteCart Frontend (:5173)
 
 ```bash
@@ -1015,7 +1043,24 @@ pnpm dev
 
 Open ByteCart at `http://localhost:5173`.
 
-### 4. Running Verification Test Suites
+### 4. Root Convenience Scripts
+
+The root `package.json` provides convenience shortcuts:
+
+| Command | Action |
+|---|---|
+| `npm run dev` | Starts the FastAPI backend (`npm run backend:start`) |
+| `npm run backend:start` | Runs `uvicorn main:app --reload` in `backend/` |
+| `npm run backend:test` | Runs `pytest backend/` |
+| `npm run sdk:build` | Compiles `@ctrlplus/bug-replay-sdk` via `tsup` |
+| `npm run sdk:test` | Runs vitest tests for `@ctrlplus/bug-replay-sdk` |
+| `npm run sdk:typecheck` | Runs `tsc --noEmit` on the SDK |
+| `npm run extension:compile` | Compiles extension via esbuild |
+| `npm run extension:package` | Builds `.vsix` package for the extension |
+| `npm run demo:bug` | Runs local demo reproduction script (`node examples/demo-bug.js`) |
+| `npm run demo:seed` | Seeds sample demo capsules into the backend |
+
+### 5. Running Verification Test Suites
 
 ```bash
 # Run SDK unit tests (88 Vitest tests)
@@ -1067,42 +1112,55 @@ pnpm --filter my-project build
 
 | Setting Key | Default | Description |
 |---|---|---|
-| `fusionix.backendUrl` | `http://localhost:8000` | URL of the central Ctrl+Z for Bugs backend |
-| `fusionix.apiKey` | `""` | API key for synchronizing local bug capsules |
+| `ctrlplusz.backendUrl` | `http://localhost:8000` | URL of the central Ctrl+Z for Bugs backend |
+| `ctrlplusz.apiKey` | `""` | API key for synchronizing local bug capsules |
 
 ---
 
 ## Part 15 — Troubleshooting Guide
 
 ### 1. Dashboard Shows "Failed to Fetch" at `authFetch`
-- **Root Cause**: The Next.js dashboard is trying to connect to the FastAPI backend, but either the backend is not running or `NEXT_PUBLIC_API_URL` is pointing to an incorrect port.
+- **Root Cause**: The Next.js dashboard is attempting to reach the FastAPI backend, but either the backend is offline or `NEXT_PUBLIC_API_URL` is pointing to an incorrect host or port.
 - **Resolution**:
   1. Confirm FastAPI is running on `http://localhost:8000` by visiting `http://localhost:8000/health`.
   2. Ensure `dashboard/.env.local` has `NEXT_PUBLIC_API_URL=http://localhost:8000`.
   3. Restart the Next.js development server (`pnpm dev`).
 
 ### 2. Next.js Hydration Mismatch: `--pera-wallet-vh`
-- **Root Cause**: The `@perawallet/connect` library injects a dynamic CSS variable `--pera-wallet-vh` into the `<html>` element during client-side evaluation, causing a discrepancy with server-rendered HTML.
-- **Resolution**:
-  1. Add `suppressHydrationWarning` to the root `<html>` tag in `dashboard/app/layout.tsx`.
-  2. Dynamically import `@perawallet/connect` only on client-side mounting inside `dashboard/components/billing-settings.tsx`.
+- **Root Cause**: When `@perawallet/connect` evaluates in the browser, it mutates the root `<html>` DOM element by injecting an inline CSS variable (`style="--pera-wallet-vh: ...px"`) used to calculate mobile viewport height units. Because Next.js server-renders HTML without this client-injected attribute, React's hydration reconciliation detects an attribute mismatch (`style={{--pera-wallet-vh:"8.25px"}}` on client vs `style=""` on server).
+- **Targeted Mitigation**:
+  The resolution is targeted directly to this integration:
+  1. Add `suppressHydrationWarning` to the root `<html>` tag in `dashboard/app/layout.tsx`. This suppresses top-level attribute mismatch warnings on the document root without disabling hydration validation inside application components.
+  2. In `dashboard/components/billing-settings.tsx`, load `@perawallet/connect` dynamically on client mount:
+     ```typescript
+     async function getPeraWallet(): Promise<PeraWalletConnect> {
+       if (typeof window === "undefined") {
+         throw new Error("PeraWalletConnect is only available in browser environments");
+       }
+       if (!peraWalletInstance) {
+         const { PeraWalletConnect } = await import("@perawallet/connect");
+         peraWalletInstance = new PeraWalletConnect({ shouldShowSignTxnToast: true, chainId: 416002 });
+       }
+       return peraWalletInstance;
+     }
+     ```
 
 ### 3. Base UI Module Resolution Error: `Can't resolve '@base-ui/react/button'`
 - **Root Cause**: Next.js App Router Turbopack / Webpack module resolution trying to load deep subpaths from `@base-ui/react`.
 - **Resolution**:
-  Configure module aliases or fallbacks in `dashboard/next.config.mjs` and execute the development server with `next dev --webpack`.
+  Configure module aliases in `dashboard/next.config.mjs` and execute the development server with `next dev --webpack`.
 
 ### 4. SDK Rejects Capsule Ingestion with HTTP 401
-- **Root Cause**: The SDK is sending capsules without a valid `X-API-Key` header, or the API key does not match any registered application in MongoDB.
+- **Root Cause**: The SDK is sending capsules without an `X-API-Key` header, or the API key does not match any registered application in MongoDB.
 - **Resolution**:
   1. Open the dashboard at `http://localhost:3000/applications`.
   2. Copy the active API key (`brk_...`).
   3. Pass it to `new BugReplay({ apiKey: 'brk_...', ... })`.
 
 ### 5. Pera Wallet Fails to Connect
-- **Root Cause**: Pera Wallet mobile app is on Algorand MainNet, or network connectivity to the TestNet Algod node is blocked.
+- **Root Cause**: The Pera Wallet app is set to Algorand MainNet, or network connectivity to the TestNet Algod node is blocked.
 - **Resolution**:
-  1. In the Pera Wallet app settings, switch the active network from **MainNet** to **TestNet**.
+  1. In the Pera Wallet mobile app settings, switch the active network from **MainNet** to **TestNet**.
   2. Fund your TestNet account via the [Algorand TestNet Dispenser](https://bank.testnet.algorand.network/).
 
 ---

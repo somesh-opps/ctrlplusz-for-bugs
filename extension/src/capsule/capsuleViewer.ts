@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { BugCapsule } from '../models/bugCapsule';
 import { buildReplayTimeline } from '../replay/replayTimelineBuilder';
-import { CorrelationItem } from '../api/fusionixClient';
+import { CorrelationItem } from '../api/ctrlplusClient';
 
 /**
  * Formats a Bug Capsule into a clean, human-readable structured document.

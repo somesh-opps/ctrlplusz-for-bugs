@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as http from 'http';
 import * as vscode from 'vscode';
-import { fusionixClient, CorrelationItem } from '../api/fusionixClient';
+import { ctrlplusClient, CorrelationItem } from '../api/ctrlplusClient';
 import { createBugCapsule } from '../capsule/bugCapsuleService';
 import { formatBugCapsule } from '../capsule/capsuleViewer';
 import { BugCapsule } from '../models/bugCapsule';
@@ -55,7 +55,7 @@ suite('Phase 6 — Dev ↔ Production Bug Correlation Extension Test Suite', () 
         assert.ok(text.includes('🎬 REPLAY / INVESTIGATION'));
     });
 
-    test('3. fusionixClient.getCorrelations queries correlation API endpoint', async () => {
+    test('3. ctrlplusClient.getCorrelations queries correlation API endpoint', async () => {
         const mockCorrelationResponse = {
             capsuleId: 'test-capsule-123',
             correlations: [
@@ -82,11 +82,11 @@ suite('Phase 6 — Dev ↔ Production Bug Correlation Extension Test Suite', () 
         await new Promise<void>(resolve => server.listen(0, resolve));
         const port = (server.address() as { port: number }).port;
 
-        const config = vscode.workspace.getConfiguration('fusionix');
+        const config = vscode.workspace.getConfiguration('ctrlplusz');
         await config.update('backendUrl', `http://localhost:${port}`, vscode.ConfigurationTarget.Global);
 
         try {
-            const result = await fusionixClient.getCorrelations('test-capsule-123');
+            const result = await ctrlplusClient.getCorrelations('test-capsule-123');
             assert.strictEqual(result.capsuleId, 'test-capsule-123');
             assert.strictEqual(result.correlations.length, 1);
             assert.strictEqual(result.correlations[0].capsuleId, 'prod-capsule-456');
@@ -95,29 +95,29 @@ suite('Phase 6 — Dev ↔ Production Bug Correlation Extension Test Suite', () 
             assert.strictEqual(result.correlations[0].reasons.length, 2);
         } finally {
             await new Promise<void>(resolve => server.close(() => resolve()));
-            await config.update('backendUrl', 'http://localhost:3000', vscode.ConfigurationTarget.Global);
+            await config.update('backendUrl', 'http://localhost:8000', vscode.ConfigurationTarget.Global);
         }
     });
 
-    test('4. fusionixClient.getCorrelations handles backend 404/offline gracefully', async () => {
-        const config = vscode.workspace.getConfiguration('fusionix');
+    test('4. ctrlplusClient.getCorrelations handles backend 404/offline gracefully', async () => {
+        const config = vscode.workspace.getConfiguration('ctrlplusz');
         // Point to a port where nothing is listening
         await config.update('backendUrl', 'http://localhost:59999', vscode.ConfigurationTarget.Global);
 
         try {
-            const result = await fusionixClient.getCorrelations('any-capsule-id');
+            const result = await ctrlplusClient.getCorrelations('any-capsule-id');
             assert.strictEqual(result.capsuleId, 'any-capsule-id');
             assert.deepStrictEqual(result.correlations, []);
         } finally {
-            await config.update('backendUrl', 'http://localhost:3000', vscode.ConfigurationTarget.Global);
+            await config.update('backendUrl', 'http://localhost:8000', vscode.ConfigurationTarget.Global);
         }
     });
 
     test('5. findCorrelations command is registered in VS Code', async () => {
         const commands = await vscode.commands.getCommands(true);
         assert.ok(
-            commands.includes('fusionix.findCorrelations'),
-            'fusionix.findCorrelations command must be registered'
+            commands.includes('ctrlplusz.findCorrelations'),
+            'ctrlplusz.findCorrelations command must be registered'
         );
     });
 });

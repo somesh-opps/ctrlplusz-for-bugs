@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { fusionixClient } from '../api/fusionixClient';
+import { ctrlplusClient } from '../api/ctrlplusClient';
 import { createBugCapsule } from '../capsule/bugCapsuleService';
 import { bugCapsuleStore, BugCapsuleStore } from '../capsule/bugCapsuleStore';
 import { formatBugCapsule } from '../capsule/capsuleViewer';
@@ -159,7 +159,7 @@ suite('Ctrl+Z for Bugs — Phase 3B Replay / Investigation Test Suite', () => {
         let didThrow = false;
         try {
             // Execute the replay command when no capsule exists
-            await vscode.commands.executeCommand('fusionix.replayLastBug');
+            await vscode.commands.executeCommand('ctrlplusz.replayLastBug');
         } catch {
             didThrow = true;
         }
@@ -337,8 +337,8 @@ suite('Ctrl+Z for Bugs — Phase 3B Replay / Investigation Test Suite', () => {
         );
 
         // 4. Send and analyze on backend
-        await fusionixClient.sendCapsule(capsule);
-        const analyzeRes = await fusionixClient.analyzeCapsule(capsule.id);
+        await ctrlplusClient.sendCapsule(capsule);
+        const analyzeRes = await ctrlplusClient.analyzeCapsule(capsule.id);
         if (analyzeRes.success && analyzeRes.analysis) {
             capsule.aiAnalysis = analyzeRes.analysis;
         }

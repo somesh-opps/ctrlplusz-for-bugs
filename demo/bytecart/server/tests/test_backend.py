@@ -154,7 +154,8 @@ def test_payment_intentional_bug_path(capsys):
     assert payment_resp.status_code == 500
     error_json = payment_resp.json()
     assert error_json["success"] is False
-    assert error_json["error"] == "Payment processing failed"
+    assert error_json["error"]["code"] == "PAYMENT_FAILED"
+    assert "Payment" in error_json["error"]["message"]
     assert error_json["requestId"].startswith("PAY-")
 
     # 4. Verify terminal stderr captured the real KeyError: 'payment' traceback

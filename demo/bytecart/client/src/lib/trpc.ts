@@ -21,32 +21,116 @@ export type PaymentResult = {
   success: boolean;
   order: DemoOrder;
   requestId: string;
+  paymentIntent?: {
+    id: string;
+    status: string;
+  };
 };
 
 const API_BASE = "http://127.0.0.1:8001";
 
-async function apiRequest<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${url}`, {
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      ...options?.headers,
-    },
-    ...options,
-  });
-
-  if (!response.ok) {
-    let errorMessage = `Request failed with status ${response.status}`;
-    try {
-      const errorJson = await response.json();
-      errorMessage = errorJson.error || errorJson.detail || errorMessage;
-    } catch {
-      // Keep status code message if json parse fails
-    }
-    throw new Error(errorMessage);
+export function sanitizeUserFacingError(rawMessage?: unknown): string {
+  if (!rawMessage) {
+    return "We couldn't complete your payment. Please try again.";
   }
 
-  return response.json() as Promise<T>;
+  let str = "";
+  if (typeof rawMessage === "object" && rawMessage !== null) {
+    const obj = rawMessage as Record<string, any>;
+    str = String(obj.message || obj.detail || obj.error || "");
+  } else {
+    str = String(rawMessage);
+  }
+
+  // Check if string exposes backend details, python exceptions, key errors, or stack traces
+  const hasInternalLeak =
+    str.includes("KeyError") ||
+    str.includes("'payment'") ||
+    str.includes("Traceback") ||
+    str.includes("File \"") ||
+    str.includes("line ") ||
+    str.includes("Exception") ||
+    str.includes("TypeError") ||
+    str.includes("ReferenceError") ||
+    str.includes("Internal Server Error") ||
+    str.includes("500") ||
+    str.includes("[object Object]");
+
+  if (hasInternalLeak || !str.trim()) {
+    return "We couldn't complete your payment. Please try again.";
+  }
+
+  return str;
+}
+
+export interface SafeApiError extends Error {
+  status?: number;
+  code?: string;
+  requestId?: string;
+  userFacingMessage: string;
+}
+
+async function apiRequest<T>(url: string, options?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${url}`, {
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...options?.headers,
+      },
+      ...options,
+    });
+  } catch (networkError) {
+    console.error("[ByteCart] Network or connection error:", networkError);
+    const safeError = new Error("We couldn't reach the payment server. Please check your connection and try again.") as SafeApiError;
+    safeError.userFacingMessage = "We couldn't complete your payment. Please try again.";
+    safeError.code = "NETWORK_ERROR";
+    throw safeError;
+  }
+
+  if (!response.ok) {
+    let parsedJson: any = null;
+    try {
+      parsedJson = await response.json();
+    } catch {
+      // Non-JSON or malformed error response body
+    }
+
+    let candidateMessage = "We couldn't complete your payment. Please try again.";
+    let code: string | undefined = undefined;
+    let requestId: string | undefined = undefined;
+
+    if (parsedJson) {
+      requestId = parsedJson.requestId;
+      if (typeof parsedJson.error === "object" && parsedJson.error !== null) {
+        code = parsedJson.error.code;
+        candidateMessage = parsedJson.error.message || candidateMessage;
+      } else if (typeof parsedJson.error === "string") {
+        candidateMessage = parsedJson.error;
+      } else if (typeof parsedJson.detail === "string") {
+        candidateMessage = parsedJson.detail;
+      }
+    }
+
+    const safeMessage = sanitizeUserFacingError(candidateMessage);
+    const apiError = new Error(safeMessage) as SafeApiError;
+    apiError.status = response.status;
+    apiError.code = code;
+    apiError.requestId = requestId;
+    apiError.userFacingMessage = safeMessage;
+
+    throw apiError;
+  }
+
+  try {
+    return (await response.json()) as T;
+  } catch (parseError) {
+    console.error("[ByteCart] Failed to parse JSON response:", parseError);
+    const safeError = new Error("Invalid response received from server. Please try again.") as SafeApiError;
+    safeError.userFacingMessage = "We couldn't complete your payment. Please try again.";
+    throw safeError;
+  }
 }
 
 function useQuery<T>(queryKey: string, queryFn: () => Promise<T>, options?: { enabled?: boolean }) {
@@ -66,7 +150,9 @@ function useQuery<T>(queryKey: string, queryFn: () => Promise<T>, options?: { en
       const result = await queryFn();
       setData(result);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
+      const rawMessage = err instanceof Error ? err.message : String(err);
+      const safeError = new Error(sanitizeUserFacingError(rawMessage));
+      setError(safeError);
     } finally {
       setIsLoading(false);
     }
@@ -104,15 +190,29 @@ function useMutation<TInput, TOutput>(mutationFn: (input: TInput) => Promise<TOu
           callbacks?.onSuccess?.(result);
         })
         .catch((err) => {
-          const errorObj = err instanceof Error ? err : new Error(String(err));
-          setError(errorObj);
+          const rawMessage = err instanceof Error ? err.message : String(err);
+          const safeMessage = sanitizeUserFacingError(rawMessage);
+          const safeError = (err instanceof Error ? err : new Error(safeMessage)) as SafeApiError;
+          safeError.message = safeMessage;
+          safeError.userFacingMessage = safeMessage;
+
+          setError(safeError);
           setIsLoading(false);
-          callbacks?.onError?.(errorObj);
-          // Dispatch unhandled event for BugReplay SDK to capture
-          window.dispatchEvent(new PromiseRejectionEvent("unhandledrejection", {
-            promise: Promise.reject(errorObj),
-            reason: errorObj
-          }));
+          callbacks?.onError?.(safeError);
+
+          // Dispatch unhandled event for BugReplay SDK to capture without throwing uncaught runtime exception
+          try {
+            const rejected = Promise.reject(safeError);
+            rejected.catch(() => {});
+            window.dispatchEvent(
+              new PromiseRejectionEvent("unhandledrejection", {
+                promise: rejected,
+                reason: safeError,
+              })
+            );
+          } catch {
+            // Ignore dispatch errors if unsupported
+          }
         });
     },
     []
@@ -161,7 +261,7 @@ export const trpc = {
     },
     payment: {
       useMutation: () =>
-        useMutation<{ orderId: string; cardLast4: string; reproduceBug: boolean }, PaymentResult>((input) =>
+        useMutation<{ orderId: string; cardLast4: string; reproduceBug?: boolean }, PaymentResult>((input) =>
           apiRequest<PaymentResult>("/api/payment", {
             method: "POST",
             body: JSON.stringify(input),

@@ -36,7 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const assert = __importStar(require("assert"));
 const http = __importStar(require("http"));
 const vscode = __importStar(require("vscode"));
-const fusionixClient_1 = require("../api/fusionixClient");
+const ctrlplusClient_1 = require("../api/ctrlplusClient");
 const bugCapsuleService_1 = require("../capsule/bugCapsuleService");
 const capsuleViewer_1 = require("../capsule/capsuleViewer");
 const replayTimelineBuilder_1 = require("../replay/replayTimelineBuilder");
@@ -155,7 +155,7 @@ suite('Phase 3D — Shared Bug Capsule Integration Test Suite', () => {
         await new Promise(resolve => server.listen(0, resolve));
         const port = server.address().port;
         // Configure test client
-        const testClient = new fusionixClient_1.fusionixClient.constructor();
+        const testClient = new ctrlplusClient_1.ctrlplusClient.constructor();
         testClient.getBaseUrl = () => `http://127.0.0.1:${port}`;
         testClient.getApiKey = () => 'test-dev-key-xyz';
         const sampleCapsule = (0, bugCapsuleService_1.createBugCapsule)({
@@ -187,7 +187,7 @@ suite('Phase 3D — Shared Bug Capsule Integration Test Suite', () => {
         });
         await new Promise(resolve => server.listen(0, resolve));
         const port = server.address().port;
-        const testClient = new fusionixClient_1.fusionixClient.constructor();
+        const testClient = new ctrlplusClient_1.ctrlplusClient.constructor();
         testClient.getBaseUrl = () => `http://127.0.0.1:${port}`;
         const sampleCapsule = (0, bugCapsuleService_1.createBugCapsule)({
             terminalName: 'zsh',
@@ -204,7 +204,7 @@ suite('Phase 3D — Shared Bug Capsule Integration Test Suite', () => {
         }
     });
     test('7. No hardcoded secrets in extension configuration', () => {
-        const config = vscode.workspace.getConfiguration('fusionix');
+        const config = vscode.workspace.getConfiguration('ctrlplusz');
         const configuredKey = config.get('apiKey', '');
         // Must not contain any default hardcoded tokens
         assert.ok(!configuredKey.includes('sk-') && !configuredKey.includes('AIza'), 'API key must not contain hardcoded secret tokens');

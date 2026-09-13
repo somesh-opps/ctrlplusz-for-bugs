@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as http from 'http';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { fusionixClient } from '../api/fusionixClient';
+import { ctrlplusClient } from '../api/ctrlplusClient';
 import { analyzeBugCapsule } from '../capsule/bugAnalysisAction';
 import { createBugCapsule } from '../capsule/bugCapsuleService';
 import { bugCapsuleStore, BugCapsuleStore } from '../capsule/bugCapsuleStore';
@@ -191,7 +191,7 @@ TypeError: Ctrl+Z for Bugs test error
         const addr = testServer.address();
         const testPort = typeof addr === 'object' && addr ? addr.port : 0;
 
-        const testClient = new (fusionixClient.constructor as new () => typeof fusionixClient)();
+        const testClient = new (ctrlplusClient.constructor as new () => typeof ctrlplusClient)();
         (testClient as unknown as { getBaseUrl: () => string }).getBaseUrl = () => `http://127.0.0.1:${testPort}`;
 
         try {
@@ -217,16 +217,16 @@ TypeError: Ctrl+Z for Bugs test error
         });
 
         // Port 1 is reserved and offline
-        const offlineClient = new (fusionixClient.constructor as new () => typeof fusionixClient)();
+        const offlineClient = new (ctrlplusClient.constructor as new () => typeof ctrlplusClient)();
         (offlineClient as unknown as { getBaseUrl: () => string }).getBaseUrl = () => 'http://127.0.0.1:1';
 
         const result = await offlineClient.sendCapsule(dummyCapsule);
         assert.strictEqual(result.success, false);
-        assert.ok(result.error?.includes('Failed to connect to Fusionix backend'));
+        assert.ok(result.error?.includes('Failed to connect to Ctrl+Z for Bugs backend'));
 
         const analyzeResult = await offlineClient.analyzeCapsule(dummyCapsule.id);
         assert.strictEqual(analyzeResult.success, false);
-        assert.ok(analyzeResult.error?.includes('Failed to connect to Fusionix backend'));
+        assert.ok(analyzeResult.error?.includes('Failed to connect to Ctrl+Z for Bugs backend'));
     });
 
     test('9. AI provider unavailable - handles 503 unconfigured provider', async () => {
@@ -248,7 +248,7 @@ TypeError: Ctrl+Z for Bugs test error
         const addr = testServer.address();
         const testPort = typeof addr === 'object' && addr ? addr.port : 0;
 
-        const testClient = new (fusionixClient.constructor as new () => typeof fusionixClient)();
+        const testClient = new (ctrlplusClient.constructor as new () => typeof ctrlplusClient)();
         (testClient as unknown as { getBaseUrl: () => string }).getBaseUrl = () => `http://127.0.0.1:${testPort}`;
 
         try {
@@ -360,10 +360,10 @@ TypeError: Ctrl+Z for Bugs test error
         assert.ok(capsule.environment, 'Environment context must be captured');
 
         // 4. Send & Analyze with real backend
-        const sendRes = await fusionixClient.sendCapsule(capsule);
+        const sendRes = await ctrlplusClient.sendCapsule(capsule);
         assert.strictEqual(sendRes.success, true, 'sendCapsule should succeed');
 
-        const analyzeRes = await fusionixClient.analyzeCapsule(capsule.id);
+        const analyzeRes = await ctrlplusClient.analyzeCapsule(capsule.id);
         if (analyzeRes.success && analyzeRes.analysis) {
             capsule.aiAnalysis = analyzeRes.analysis;
             assert.ok(

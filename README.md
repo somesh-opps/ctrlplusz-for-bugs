@@ -353,15 +353,17 @@ Use the generated application credentials when configuring telemetry.
 
 ## 3. Connect the Browser SDK
 
-Install the SDK in the application you want to monitor.
+The Browser SDK (`@ctrlplus/bug-replay-sdk`) is maintained as an internal workspace package under `sdk/`.
 
-```bash
-npm install @ctrlplus/bug-replay-sdk
+Within this monorepo (such as in `demo/bytecart/`), consume it via the workspace protocol:
+
+```json
+"@ctrlplus/bug-replay-sdk": "workspace:*"
 ```
 
-Then initialize it with your application's configuration.
+For external applications, build the package locally (`pnpm --filter @ctrlplus/bug-replay-sdk build`) and install via local path reference, or see the [Developer Guide](docs/DEVELOPER_GUIDE.md#part-3--browser-sdk-integration-guide) for full details.
 
-> Use the package/version actually published or linked in your current environment.
+Then initialize it in your application:
 
 ## 4. Trigger a failure
 

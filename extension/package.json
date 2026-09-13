@@ -22,61 +22,61 @@
   "contributes": {
     "commands": [
       {
-        "command": "fusionix.startMonitoring",
+        "command": "ctrlplusz.startMonitoring",
         "category": "Ctrl+Z for Bugs",
         "title": "Start Terminal Monitoring"
       },
       {
-        "command": "fusionix.stopMonitoring",
+        "command": "ctrlplusz.stopMonitoring",
         "category": "Ctrl+Z for Bugs",
         "title": "Stop Terminal Monitoring"
       },
       {
-        "command": "fusionix.showLastError",
+        "command": "ctrlplusz.showLastError",
         "category": "Ctrl+Z for Bugs",
         "title": "Show Last Bug Capsule"
       },
       {
-        "command": "fusionix.analyzeLastBug",
+        "command": "ctrlplusz.analyzeLastBug",
         "category": "Ctrl+Z for Bugs",
         "title": "Analyze Last Bug Capsule with AI"
       },
       {
-        "command": "fusionix.syncLastBug",
+        "command": "ctrlplusz.syncLastBug",
         "category": "Ctrl+Z for Bugs",
         "title": "Sync Last Bug Capsule"
       },
       {
-        "command": "fusionix.replayLastBug",
+        "command": "ctrlplusz.replayLastBug",
         "category": "Ctrl+Z for Bugs",
         "title": "Replay Last Bug"
       },
       {
-        "command": "fusionix.findCorrelations",
+        "command": "ctrlplusz.findCorrelations",
         "category": "Ctrl+Z for Bugs",
         "title": "Find Correlated Bugs (Dev ↔ Prod)"
       },
       {
-        "command": "fusionix.openBugPanel",
+        "command": "ctrlplusz.openBugPanel",
         "category": "Ctrl+Z for Bugs",
         "title": "Open Bug Replay Panel"
       }
     ],
-"configuration": {
-  "title": "Ctrl+Z for Bugs",
-  "properties": {
-    "fusionix.backendUrl": {
-      "type": "string",
-      "default": "http://localhost:3000",
-      "description": "URL of the Ctrl+Z for Bugs backend"
-    },
-    "fusionix.apiKey": {
-      "type": "string",
-      "default": "",
-      "description": "API key for syncing bug capsules to Ctrl+Z for Bugs backend (sent in x-api-key header)"
+    "configuration": {
+      "title": "Ctrl+Z for Bugs",
+      "properties": {
+        "ctrlplusz.backendUrl": {
+          "type": "string",
+          "default": "http://localhost:8000",
+          "description": "URL of the Ctrl+Z for Bugs backend"
+        },
+        "ctrlplusz.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "API key for syncing bug capsules to Ctrl+Z for Bugs backend (sent in x-api-key header)"
+        }
+      }
     }
-  }
-}
   },
   "dependencies": {
     "@ctrlplus/shared": "workspace:*"

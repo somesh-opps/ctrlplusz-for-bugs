@@ -7,6 +7,7 @@ exports.buildReplayTimeline = buildReplayTimeline;
  */
 function buildReplayTimeline(capsule) {
     const rawEvents = [];
+    const capsuleTime = capsule.timestamp ?? capsule.createdAt ?? Date.now();
     // Extract terminal command
     const cmdEvent = capsule.events?.find(e => e.type === 'terminal_command');
     const cmdData = cmdEvent?.data;
@@ -15,7 +16,7 @@ function buildReplayTimeline(capsule) {
     // 1. Command started
     rawEvents.push({
         id: `${capsule.id}-evt-command`,
-        timestamp: cmdEvent?.timestamp ?? capsule.timestamp - 100,
+        timestamp: cmdEvent?.timestamp ?? capsuleTime - 100,
         type: 'command',
         title: 'Command started',
         description: command,
@@ -36,7 +37,7 @@ function buildReplayTimeline(capsule) {
     const outputSnippet = outputLines.length > 0 ? outputLines.slice(0, 3).join('\n') : 'Not captured';
     rawEvents.push({
         id: `${capsule.id}-evt-terminal`,
-        timestamp: outEvent?.timestamp ?? capsule.timestamp - 50,
+        timestamp: outEvent?.timestamp ?? capsuleTime - 50,
         type: 'terminal-output',
         title: 'Terminal execution',
         description: `Command executed with captured terminal output${exitCodeStr}`,
@@ -155,7 +156,7 @@ function buildReplayTimeline(capsule) {
     }));
     return {
         capsuleId: capsule.id,
-        createdAt: capsule.timestamp,
+        createdAt: capsuleTime,
         totalSteps: events.length,
         events
     };

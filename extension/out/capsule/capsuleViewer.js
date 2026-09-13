@@ -55,7 +55,8 @@ function formatBugCapsule(capsule, correlations) {
     if (capsule.sessionId) {
         lines.push(`• Session ID:        ${capsule.sessionId}`);
     }
-    lines.push(`• Timestamp:         ${new Date(capsule.timestamp).toISOString()} (${capsule.timestamp})`);
+    const capsuleTimestamp = capsule.timestamp ?? capsule.createdAt ?? Date.now();
+    lines.push(`• Timestamp:         ${new Date(capsuleTimestamp).toISOString()} (${capsuleTimestamp})`);
     lines.push(`• Source:            ${capsule.source || 'development'}`);
     lines.push(`• Status:            ${capsule.status || capsule.lifecycle?.status || 'investigating'}`);
     lines.push(`• Events Count:      ${capsule.events?.length ?? 0}`);

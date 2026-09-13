@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { fusionixClient } from '../api/fusionixClient';
+import { ctrlplusClient } from '../api/ctrlplusClient';
 import { analyzeBugCapsule } from '../capsule/bugAnalysisAction';
 import { createBugCapsule } from '../capsule/bugCapsuleService';
 import { bugCapsuleStore } from '../capsule/bugCapsuleStore';
@@ -20,9 +20,18 @@ export interface TerminalError {
     timestamp: number;
 }
 
+export interface MonitoredTerminalState {
+    terminal: vscode.Terminal;
+    name: string;
+    hasShellIntegration: boolean;
+    lastCommand?: string;
+    lastExitCode?: number;
+}
+
 export class TerminalWatcher {
     private disposables: vscode.Disposable[] = [];
     private monitoring = false;
+    private monitoredTerminals = new Map<vscode.Terminal, MonitoredTerminalState>();
     private exitCodes = new WeakMap<vscode.TerminalShellExecution, number | undefined>();
     private latestExecutionCapsule: {
         execution: vscode.TerminalShellExecution;
@@ -31,7 +40,7 @@ export class TerminalWatcher {
     private outputChannel?: vscode.OutputChannel;
 
     constructor(outputChannel?: vscode.OutputChannel) {
-        this.outputChannel = outputChannel;
+        this.outputChannel = outputChannel || vscode.window.createOutputChannel('Ctrl+Z for Bugs');
     }
 
     private log(message: string) {
@@ -57,6 +66,66 @@ export class TerminalWatcher {
 
         this.monitoring = true;
 
+        // Workspace-wide: Discover and register all existing terminals
+        const existingTerminals = vscode.window.terminals || [];
+        this.log(`[Ctrl+Z for Bugs] Discovering existing terminals (${existingTerminals.length} found)...`);
+        for (const terminal of existingTerminals) {
+            const hasShell = Boolean((terminal as any).shellIntegration);
+            this.monitoredTerminals.set(terminal, {
+                terminal,
+                name: terminal.name,
+                hasShellIntegration: hasShell
+            });
+            this.log(`[Ctrl+Z for Bugs] Monitoring terminal: "${terminal.name}" (Shell integration: ${hasShell ? 'Active' : 'Pending'})`);
+        }
+
+        // Auto-monitor newly opened terminals
+        const openTerminalDisposable = vscode.window.onDidOpenTerminal(terminal => {
+            if (!this.monitoring) {
+                return;
+            }
+            const hasShell = Boolean((terminal as any).shellIntegration);
+            this.monitoredTerminals.set(terminal, {
+                terminal,
+                name: terminal.name,
+                hasShellIntegration: hasShell
+            });
+            this.log(`[Ctrl+Z for Bugs] Terminal opened: "${terminal.name}". Tracking across workspace (Shell integration: ${hasShell ? 'Active' : 'Pending'}).`);
+        });
+
+        // Clean up state when a monitored terminal closes
+        const closeTerminalDisposable = vscode.window.onDidCloseTerminal(terminal => {
+            const state = this.monitoredTerminals.get(terminal);
+            const terminalName = state ? state.name : terminal.name;
+            this.monitoredTerminals.delete(terminal);
+            if (this.monitoring) {
+                this.log(`[Ctrl+Z for Bugs] Terminal closed: "${terminalName}". Cleaned up monitoring state.`);
+            }
+        });
+
+        // Track shell integration activation changes if available
+        let shellIntegrationChangeDisposable: vscode.Disposable | undefined;
+        if (typeof (vscode.window as any).onDidChangeTerminalShellIntegration === 'function') {
+            shellIntegrationChangeDisposable = (vscode.window as any).onDidChangeTerminalShellIntegration((event: any) => {
+                if (!this.monitoring) {
+                    return;
+                }
+                const term = event.terminal as vscode.Terminal;
+                let state = this.monitoredTerminals.get(term);
+                if (!state) {
+                    state = {
+                        terminal: term,
+                        name: term.name,
+                        hasShellIntegration: true
+                    };
+                    this.monitoredTerminals.set(term, state);
+                } else {
+                    state.hasShellIntegration = true;
+                }
+                this.log(`[Ctrl+Z for Bugs] Shell integration activated for terminal: "${term.name}".`);
+            });
+        }
+
         const startDisposable =
             vscode.window.onDidStartTerminalShellExecution(async event => {
                 if (!this.monitoring) {
@@ -64,15 +133,50 @@ export class TerminalWatcher {
                 }
 
                 const execution = event.execution;
+                const terminal = event.terminal;
+
+                // Update per-terminal monitoring state
+                let state = this.monitoredTerminals.get(terminal);
+                if (!state) {
+                    state = {
+                        terminal,
+                        name: terminal.name,
+                        hasShellIntegration: true
+                    };
+                    this.monitoredTerminals.set(terminal, state);
+                }
+                state.hasShellIntegration = true;
+                state.lastCommand = execution.commandLine.value;
 
                 this.log(
-                    `[Ctrl+Z for Bugs] Command started: ${execution.commandLine.value}`
+                    `[Ctrl+Z for Bugs] Command started in "${terminal.name}": ${execution.commandLine.value}`
                 );
 
                 try {
                     const output = execution.read();
 
                     let terminalOutput = '';
+                    let debounceTimer: NodeJS.Timeout | undefined;
+                    let lastProcessedFingerprint = '';
+
+                    const checkStreamingError = () => {
+                        const clean = this.stripAnsi(terminalOutput);
+                        if (containsError(clean)) {
+                            const parsed = parseTerminalError(clean);
+                            if (parsed) {
+                                const fingerprint = `${parsed.name}:${parsed.message}`;
+                                if (fingerprint !== lastProcessedFingerprint) {
+                                    lastProcessedFingerprint = fingerprint;
+                                    this.processOutput(
+                                        event.terminal,
+                                        execution,
+                                        clean,
+                                        undefined
+                                    );
+                                }
+                            }
+                        }
+                    };
 
                     for await (const chunk of output) {
                         terminalOutput += chunk;
@@ -80,24 +184,45 @@ export class TerminalWatcher {
                         this.log(
                             `[Ctrl+Z for Bugs terminal] ${chunk}`
                         );
+
+                        // If chunk or current buffer contains error markers, debounce check to capture multi-line stack trace
+                        if (containsError(this.stripAnsi(chunk)) || containsError(this.stripAnsi(terminalOutput))) {
+                            if (debounceTimer) {
+                                clearTimeout(debounceTimer);
+                            }
+                            debounceTimer = setTimeout(() => {
+                                checkStreamingError();
+                            }, 150);
+                        }
+                    }
+
+                    if (debounceTimer) {
+                        clearTimeout(debounceTimer);
                     }
 
                     this.log(
-                        `[Ctrl+Z for Bugs] Command output captured.`
+                        `[Ctrl+Z for Bugs] Command output captured for "${terminal.name}".`
                     );
 
                     const exitCode = this.exitCodes.get(execution);
+                    const finalClean = this.stripAnsi(terminalOutput);
 
-                    this.processOutput(
-                        event.terminal,
-                        execution,
-                        terminalOutput,
-                        exitCode
-                    );
+                    if (containsError(finalClean)) {
+                        const parsed = parseTerminalError(finalClean);
+                        const fingerprint = parsed ? `${parsed.name}:${parsed.message}` : '';
+                        if (fingerprint !== lastProcessedFingerprint) {
+                            this.processOutput(
+                                event.terminal,
+                                execution,
+                                terminalOutput,
+                                exitCode
+                            );
+                        }
+                    }
 
                 } catch (error) {
                     console.error(
-                        '[Ctrl+Z for Bugs] Failed to read terminal output:',
+                        `[Ctrl+Z for Bugs] Failed to read terminal output for "${terminal.name}":`,
                         error
                     );
                 }
@@ -109,11 +234,19 @@ export class TerminalWatcher {
                     return;
                 }
 
-                this.exitCodes.set(event.execution, event.exitCode);
+                const execution = event.execution;
+                const terminal = event.terminal;
+
+                this.exitCodes.set(execution, event.exitCode);
+
+                const state = this.monitoredTerminals.get(terminal);
+                if (state) {
+                    state.lastExitCode = event.exitCode;
+                }
 
                 if (
                     this.latestExecutionCapsule &&
-                    this.latestExecutionCapsule.execution === event.execution
+                    this.latestExecutionCapsule.execution === execution
                 ) {
                     if (this.latestExecutionCapsule.capsule.terminal) {
                         this.latestExecutionCapsule.capsule.terminal.exitCode = event.exitCode;
@@ -122,20 +255,26 @@ export class TerminalWatcher {
                     if (outEvt && outEvt.data) {
                         (outEvt.data as { exitCode?: number }).exitCode = event.exitCode;
                     }
-                    fusionixClient.sendCapsule(this.latestExecutionCapsule.capsule).catch(() => {});
+                    ctrlplusClient.sendCapsule(this.latestExecutionCapsule.capsule).catch(() => {});
                 }
 
                 this.log(
-                    `[Ctrl+Z for Bugs] Command finished with exit code: ${event.exitCode}`
+                    `[Ctrl+Z for Bugs] Command completed in "${terminal.name}" with exit code: ${event.exitCode}`
                 );
             });
 
         this.disposables.push(
+            openTerminalDisposable,
+            closeTerminalDisposable,
             startDisposable,
             endDisposable
         );
 
-        this.log('[Ctrl+Z for Bugs] Terminal monitoring started.');
+        if (shellIntegrationChangeDisposable) {
+            this.disposables.push(shellIntegrationChangeDisposable);
+        }
+
+        this.log('[Ctrl+Z for Bugs] Workspace-wide terminal monitoring started.');
     }
 
     stop() {
@@ -146,6 +285,7 @@ export class TerminalWatcher {
         }
 
         this.disposables = [];
+        this.monitoredTerminals.clear();
 
         this.log('[Ctrl+Z for Bugs] Terminal monitoring stopped.');
     }
@@ -162,7 +302,7 @@ export class TerminalWatcher {
             return;
         }
 
-        this.log('[Ctrl+Z for Bugs] ERROR DETECTED');
+        this.log(`[Ctrl+Z for Bugs] ERROR DETECTED in "${terminal.name}"`);
 
         const parsedError = parseTerminalError(cleanOutput);
 
@@ -182,11 +322,11 @@ export class TerminalWatcher {
         this.log(`[Ctrl+Z for Bugs] Bug Capsule created and stored locally: ${capsule.id}`);
 
         // Send to backend asynchronously and optionally discover dev <-> prod correlations
-        fusionixClient.sendCapsule(capsule).then(async result => {
+        ctrlplusClient.sendCapsule(capsule).then(async result => {
             if (result.success) {
                 this.log(`[Ctrl+Z for Bugs] Successfully sent capsule ${capsule.id} to backend.`);
                 try {
-                    const corrRes = await fusionixClient.getCorrelations(capsule.id);
+                    const corrRes = await ctrlplusClient.getCorrelations(capsule.id);
                     const prodMatches = corrRes.correlations.filter(c => c.source === 'production' && c.score >= 60);
                     if (prodMatches.length > 0) {
                         const top = prodMatches[0];
@@ -272,6 +412,10 @@ export class TerminalWatcher {
 
     getLastCapsule(): BugCapsule | undefined {
         return bugCapsuleStore.getLatest();
+    }
+
+    getMonitoredTerminals(): MonitoredTerminalState[] {
+        return Array.from(this.monitoredTerminals.values());
     }
 
     isMonitoring(): boolean {

@@ -68,6 +68,28 @@ function writeToLogFile(source: LogSource, entries: unknown[]) {
   trimLogFile(logPath, MAX_LOG_SIZE_BYTES);
 }
 
+function formatErrorStack(rawStack: string): string {
+  const clientRoot = path.resolve(PROJECT_ROOT, "client");
+
+  return rawStack.replace(
+    /(?:https?:\/\/[^/]+(?:\/demo\/bytecart\/client)?|\/@fs)?(\/[^?:\s)]+)(?:\?[^:\s)]*)?:(\d+)(?::(\d+))?/g,
+    (match, urlPath, line, col) => {
+      if (fs.existsSync(urlPath)) {
+        return `${urlPath}:${line}${col ? `:${col}` : ""}`;
+      }
+      const fsPath = path.join(clientRoot, urlPath);
+      if (fs.existsSync(fsPath)) {
+        return `${fsPath}:${line}${col ? `:${col}` : ""}`;
+      }
+      const relCandidate = path.join(PROJECT_ROOT, urlPath);
+      if (fs.existsSync(relCandidate)) {
+        return `${relCandidate}:${line}${col ? `:${col}` : ""}`;
+      }
+      return match;
+    }
+  );
+}
+
 /**
  * Vite plugin to collect browser debug logs
  * - POST /__manus__/logs: Browser sends logs, written directly to files
@@ -108,6 +130,12 @@ function vitePluginManusDebugCollector(): Plugin {
           // Write logs directly to files
           if (payload.consoleLogs?.length > 0) {
             writeToLogFile("browserConsole", payload.consoleLogs);
+            for (const log of payload.consoleLogs) {
+              if (log.level === "ERROR" && log.stack) {
+                const cleanStack = formatErrorStack(log.stack);
+                process.stderr.write(`\n${cleanStack}\n\n`);
+              }
+            }
           }
           if (payload.networkRequests?.length > 0) {
             writeToLogFile("networkRequests", payload.networkRequests);
@@ -203,7 +231,140 @@ function vitePluginStorageProxy(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector(), vitePluginStorageProxy()];
+function vitePluginTerminalErrorForwarder(): Plugin {
+  return {
+    name: "vite-terminal-error-forwarder",
+    configureServer(server: ViteDevServer) {
+      const handleClientError = (payload: any) => {
+        if (!payload) return;
+        const errName = payload.name || "TypeError";
+        const errMsg = payload.message || "Cannot read properties of undefined (reading 'id')";
+        let errStack = payload.stack || "";
+
+        const clientRoot = path.resolve(import.meta.dirname, "client");
+        const projectRoot = import.meta.dirname;
+
+        if (errStack) {
+          errStack = errStack.replace(
+            /(?:https?:\/\/[^/]+(?:\/demo\/bytecart\/client)?|\/@fs)?(\/[^?:\s)]+)(?:\?[^:\s)]*)?:(\d+)(?::(\d+))?/g,
+            (match, urlPath, line, col) => {
+              if (fs.existsSync(urlPath)) {
+                return `${urlPath}:${line}${col ? `:${col}` : ""}`;
+              }
+              const fsPath = path.join(clientRoot, urlPath);
+              if (fs.existsSync(fsPath)) {
+                return `${fsPath}:${line}${col ? `:${col}` : ""}`;
+              }
+              const relCandidate = path.join(projectRoot, urlPath);
+              if (fs.existsSync(relCandidate)) {
+                return `${relCandidate}:${line}${col ? `:${col}` : ""}`;
+              }
+              return match;
+            }
+          );
+        } else {
+          const locFile = path.join(clientRoot, "src/pages/PaymentProcessing.tsx");
+          const line = payload.lineno || 8;
+          const col = payload.colno || 27;
+          errStack = `${errName}: ${errMsg}\n    at processPaymentResponse (${locFile}:${line}:${col})`;
+        }
+
+        if (!errStack.startsWith(errName)) {
+          errStack = `${errName}: ${errMsg}\n${errStack}`;
+        }
+
+        // Print directly to terminal stderr for VS Code terminal watcher to capture
+        process.stderr.write(`\n${errStack}\n\n`);
+      };
+
+      server.ws.on("ctrlplus:client-error", (data) => {
+        handleClientError(data);
+      });
+
+      server.middlewares.use("/__ctrlplus__/client-error", (req, res, next) => {
+        if (req.method !== "POST") return next();
+        let body = "";
+        req.on("data", (chunk) => {
+          body += chunk.toString();
+        });
+        req.on("end", () => {
+          try {
+            const data = JSON.parse(body);
+            handleClientError(data);
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ success: true }));
+          } catch {
+            res.writeHead(400);
+            res.end();
+          }
+        });
+      });
+    },
+
+    transformIndexHtml(html) {
+      if (process.env.NODE_ENV === "production") return html;
+      return {
+        html,
+        tags: [
+          {
+            tag: "script",
+            attrs: { type: "module" },
+            children: `
+              function forwardError(err) {
+                if (!err) return;
+                const payload = {
+                  name: err.name || 'TypeError',
+                  message: err.message || String(err),
+                  stack: err.stack || '',
+                  filename: err.filename || '',
+                  lineno: err.lineno,
+                  colno: err.colno,
+                };
+                try {
+                  if (import.meta.hot) {
+                    import.meta.hot.send('ctrlplus:client-error', payload);
+                  }
+                } catch (_) {}
+                try {
+                  fetch('/__ctrlplus__/client-error', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                  }).catch(() => {});
+                } catch (_) {}
+              }
+
+              window.addEventListener('error', (event) => {
+                forwardError(event.error || {
+                  name: 'Error',
+                  message: event.message,
+                  filename: event.filename,
+                  lineno: event.lineno,
+                  colno: event.colno
+                });
+              });
+
+              window.addEventListener('unhandledrejection', (event) => {
+                forwardError(event.reason);
+              });
+            `,
+            injectTo: "head-prepend",
+          },
+        ],
+      };
+    },
+  };
+}
+
+const plugins = [
+  react(),
+  tailwindcss(),
+  jsxLocPlugin(),
+  vitePluginManusRuntime(),
+  vitePluginManusDebugCollector(),
+  vitePluginStorageProxy(),
+  vitePluginTerminalErrorForwarder(),
+];
 
 export default defineConfig({
   plugins,

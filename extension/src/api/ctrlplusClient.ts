@@ -27,15 +27,15 @@ export interface CorrelationsResult {
     correlations: CorrelationItem[];
 }
 
-export class FusionixClient {
+export class CtrlPlusClient {
     getBaseUrl(): string {
-        const config = vscode.workspace.getConfiguration('fusionix');
-        const url = config.get<string>('backendUrl', 'http://localhost:3000');
+        const config = vscode.workspace.getConfiguration('ctrlplusz');
+        const url = config.get<string>('backendUrl', 'http://localhost:8000');
         return url.replace(/\/+$/, '');
     }
 
     getApiKey(): string {
-        const config = vscode.workspace.getConfiguration('fusionix');
+        const config = vscode.workspace.getConfiguration('ctrlplusz');
         return config.get<string>('apiKey', '');
     }
 
@@ -87,7 +87,7 @@ export class FusionixClient {
             const message = err instanceof Error ? err.message : String(err);
             return {
                 success: false,
-                error: `Failed to connect to Fusionix backend at ${baseUrl}: ${message}`
+                error: `Failed to connect to Ctrl+Z for Bugs backend at ${baseUrl}: ${message}`
             };
         }
     }
@@ -136,7 +136,7 @@ export class FusionixClient {
             const message = err instanceof Error ? err.message : String(err);
             return {
                 success: false,
-                error: `Failed to connect to Fusionix backend at ${baseUrl}: ${message}`
+                error: `Failed to connect to Ctrl+Z for Bugs backend at ${baseUrl}: ${message}`
             };
         }
     }
@@ -152,12 +152,12 @@ export class FusionixClient {
                 response = await fetch(`${baseUrl}/api/bug-capsules`, { headers });
             }
             if (!response.ok) {
-                console.error(`[FusionixClient] Failed to fetch capsules: HTTP ${response.status}`);
+                console.error(`[Ctrl+Z for Bugs] Failed to fetch capsules: HTTP ${response.status}`);
                 return [];
             }
             return (await response.json()) as BugCapsule[];
         } catch (err) {
-            console.error(`[FusionixClient] Error fetching capsules from ${baseUrl}:`, err);
+            console.error(`[Ctrl+Z for Bugs] Error fetching capsules from ${baseUrl}:`, err);
             return [];
         }
     }
@@ -177,7 +177,7 @@ export class FusionixClient {
             }
             return (await response.json()) as BugCapsule;
         } catch (err) {
-            console.error(`[FusionixClient] Error fetching capsule ${id} from ${baseUrl}:`, err);
+            console.error(`[Ctrl+Z for Bugs] Error fetching capsule ${id} from ${baseUrl}:`, err);
             return undefined;
         }
     }
@@ -197,10 +197,10 @@ export class FusionixClient {
             }
             return (await response.json()) as CorrelationsResult;
         } catch (err) {
-            console.error(`[FusionixClient] Error fetching correlations for capsule ${id} from ${baseUrl}:`, err);
+            console.error(`[Ctrl+Z for Bugs] Error fetching correlations for capsule ${id} from ${baseUrl}:`, err);
             return { capsuleId: id, correlations: [] };
         }
     }
 }
 
-export const fusionixClient = new FusionixClient();
+export const ctrlplusClient = new CtrlPlusClient();

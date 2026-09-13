@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { fusionixClient } from './api/fusionixClient';
+import { ctrlplusClient } from './api/ctrlplusClient';
 import { analyzeBugCapsule } from './capsule/bugAnalysisAction';
 import { bugCapsuleStore } from './capsule/bugCapsuleStore';
 import { displayBugCapsule } from './capsule/capsuleViewer';
@@ -27,7 +27,7 @@ export function activate(
 
     const startCommand =
         vscode.commands.registerCommand(
-            'fusionix.startMonitoring',
+            'ctrlplusz.startMonitoring',
             () => {
                 getTerminalWatcher(activationOutput).start();
 
@@ -39,7 +39,7 @@ export function activate(
 
     const stopCommand =
         vscode.commands.registerCommand(
-            'fusionix.stopMonitoring',
+            'ctrlplusz.stopMonitoring',
             () => {
                 terminalWatcher?.stop();
 
@@ -51,7 +51,7 @@ export function activate(
 
     const showLastErrorCommand =
         vscode.commands.registerCommand(
-            'fusionix.showLastError',
+            'ctrlplusz.showLastError',
             () => {
                 const capsule = bugCapsuleStore.getLatest();
 
@@ -96,7 +96,7 @@ export function activate(
 
     const analyzeLastBugCommand =
         vscode.commands.registerCommand(
-            'fusionix.analyzeLastBug',
+            'ctrlplusz.analyzeLastBug',
             async () => {
                 await analyzeBugCapsule(undefined, { forceReanalyze: true });
             }
@@ -104,7 +104,7 @@ export function activate(
 
     const syncLastBugCommand =
         vscode.commands.registerCommand(
-            'fusionix.syncLastBug',
+            'ctrlplusz.syncLastBug',
             async () => {
                 const capsule = bugCapsuleStore.getLatest();
                 if (!capsule) {
@@ -121,7 +121,7 @@ export function activate(
                         cancellable: false
                     },
                     async () => {
-                        const sendRes = await fusionixClient.sendCapsule(capsule);
+                        const sendRes = await ctrlplusClient.sendCapsule(capsule);
                         if (!sendRes.success) {
                             vscode.window.showErrorMessage(
                                 `Ctrl+Z for Bugs: Backend unavailable. ${sendRes.error || ''}`
@@ -129,7 +129,7 @@ export function activate(
                             return;
                         }
 
-                        const remote = await fusionixClient.getCapsule(capsule.id);
+                        const remote = await ctrlplusClient.getCapsule(capsule.id);
                         if (remote) {
                             bugCapsuleStore.setLatest(remote);
                         }
@@ -144,7 +144,7 @@ export function activate(
 
     const replayLastBugCommand =
         vscode.commands.registerCommand(
-            'fusionix.replayLastBug',
+            'ctrlplusz.replayLastBug',
             () => {
                 const capsule = bugCapsuleStore.getLatest();
                 if (!capsule) {
@@ -160,7 +160,7 @@ export function activate(
 
     const findCorrelationsCommand =
         vscode.commands.registerCommand(
-            'fusionix.findCorrelations',
+            'ctrlplusz.findCorrelations',
             async () => {
                 const capsule = bugCapsuleStore.getLatest();
                 if (!capsule) {
@@ -177,7 +177,7 @@ export function activate(
                         cancellable: false
                     },
                     async () => {
-                        const result = await fusionixClient.getCorrelations(capsule.id);
+                        const result = await ctrlplusClient.getCorrelations(capsule.id);
                         if (result.correlations.length === 0) {
                             vscode.window.showInformationMessage(
                                 `Ctrl+Z for Bugs: No correlated bugs found for [${capsule.id}] (threshold >= 40%).`
@@ -201,11 +201,9 @@ export function activate(
             }
         );
 
-
-
     const openBugPanelCommand =
         vscode.commands.registerCommand(
-            'fusionix.openBugPanel',
+            'ctrlplusz.openBugPanel',
             () => {
                 const capsule = bugCapsuleStore.getLatest();
                 if (!capsule) {

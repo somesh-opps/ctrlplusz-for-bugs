@@ -37,7 +37,7 @@ const assert = __importStar(require("assert"));
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
 const vscode = __importStar(require("vscode"));
-const fusionixClient_1 = require("../api/fusionixClient");
+const ctrlplusClient_1 = require("../api/ctrlplusClient");
 const bugCapsuleService_1 = require("../capsule/bugCapsuleService");
 const bugCapsuleStore_1 = require("../capsule/bugCapsuleStore");
 const capsuleViewer_1 = require("../capsule/capsuleViewer");
@@ -121,6 +121,7 @@ suite('Ctrl+Z for Bugs — Phase 3B Replay / Investigation Test Suite', () => {
         const minimalCapsule = {
             id: 'capsule-minimal-001',
             sessionId: 'dev-session-test-01',
+            createdAt: 1700000000000,
             timestamp: 1700000000000,
             source: 'development',
             status: 'investigating',
@@ -169,7 +170,7 @@ suite('Ctrl+Z for Bugs — Phase 3B Replay / Investigation Test Suite', () => {
         let didThrow = false;
         try {
             // Execute the replay command when no capsule exists
-            await vscode.commands.executeCommand('fusionix.replayLastBug');
+            await vscode.commands.executeCommand('ctrlplusz.replayLastBug');
         }
         catch {
             didThrow = true;
@@ -307,8 +308,8 @@ suite('Ctrl+Z for Bugs — Phase 3B Replay / Investigation Test Suite', () => {
             exitCode
         }, parsed, repoRoot);
         // 4. Send and analyze on backend
-        await fusionixClient_1.fusionixClient.sendCapsule(capsule);
-        const analyzeRes = await fusionixClient_1.fusionixClient.analyzeCapsule(capsule.id);
+        await ctrlplusClient_1.ctrlplusClient.sendCapsule(capsule);
+        const analyzeRes = await ctrlplusClient_1.ctrlplusClient.analyzeCapsule(capsule.id);
         if (analyzeRes.success && analyzeRes.analysis) {
             capsule.aiAnalysis = analyzeRes.analysis;
         }

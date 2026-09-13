@@ -37,7 +37,12 @@ def payment(request: PaymentRequest):
         order.paymentStatus = "succeeded"
         order.orderStatus = "confirmed"
         order.paymentId = result["paymentId"]
-        return PaymentResponse(success=True, order=order, requestId=request_id)
+        return PaymentResponse(
+            success=True,
+            order=order,
+            requestId=request_id,
+            paymentIntent={"id": result["paymentId"], "status": result.get("status", "succeeded")},
+        )
     except Exception as exc:
         order.paymentStatus = "failed"
         order.orderStatus = "cancelled"
@@ -46,5 +51,12 @@ def payment(request: PaymentRequest):
         traceback.print_exc(file=sys.stderr)
         return JSONResponse(
             status_code=500,
-            content={"success": False, "error": "Payment processing failed", "requestId": request_id},
+            content={
+                "success": False,
+                "error": {
+                    "code": "PAYMENT_FAILED",
+                    "message": "Payment could not be completed. Please try again.",
+                },
+                "requestId": request_id,
+            },
         )

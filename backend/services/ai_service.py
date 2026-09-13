@@ -16,7 +16,8 @@ class OpenAICompatibleProvider(AIProvider):
         
         self.api_key = (
             options.get("apiKey") or
-            os.getenv("FUSIONIX_AI_API_KEY") or
+            os.getenv("CTRLPLUSZ_AI_API_KEY") or
+            os.getenv("CTRLZ_AI_API_KEY") or
             os.getenv("GROQ_API_KEY") or
             os.getenv("OPENAI_API_KEY") or
             os.getenv("GEMINI_API_KEY")
@@ -25,8 +26,8 @@ class OpenAICompatibleProvider(AIProvider):
         default_base_url = "https://api.openai.com/v1"
         default_model = "gpt-4o-mini"
 
-        if os.getenv("FUSIONIX_AI_API_KEY"):
-            self.provider_name = "fusionix"
+        if os.getenv("CTRLPLUSZ_AI_API_KEY") or os.getenv("CTRLZ_AI_API_KEY"):
+            self.provider_name = "ctrlplusz"
         elif os.getenv("GROQ_API_KEY"):
             self.provider_name = "groq"
             default_base_url = "https://api.groq.com/openai/v1"
@@ -40,7 +41,7 @@ class OpenAICompatibleProvider(AIProvider):
 
         base_url = (
             options.get("baseUrl") or
-            os.getenv("FUSIONIX_AI_BASE_URL") or
+            os.getenv("CTRLPLUSZ_AI_BASE_URL") or
             os.getenv("OPENAI_BASE_URL") or
             default_base_url
         )
@@ -49,7 +50,7 @@ class OpenAICompatibleProvider(AIProvider):
         self.model = (
             options.get("model") or
             os.getenv("GROQ_MODEL") or
-            os.getenv("FUSIONIX_AI_MODEL") or
+            os.getenv("CTRLPLUSZ_AI_MODEL") or
             os.getenv("OPENAI_MODEL") or
             default_model
         )
@@ -59,7 +60,7 @@ class OpenAICompatibleProvider(AIProvider):
 
     async def generate_completion(self, prompt: str, system_prompt: str) -> str:
         if not self.is_configured():
-            raise Exception("Ctrl+Z for Bugs: AI provider is not configured. Set GROQ_API_KEY or FUSIONIX_AI_API_KEY in your environment.")
+            raise Exception("Ctrl+Z for Bugs: AI provider is not configured. Set GROQ_API_KEY or CTRLPLUSZ_AI_API_KEY in your environment.")
 
         endpoint = f"{self.base_url}/chat/completions"
         headers = {
@@ -124,7 +125,7 @@ def create_ai_provider(options: Dict[str, Any] = None) -> AIProvider:
     options = options or {}
     if options.get("provider"):
         return options["provider"]
-    if os.getenv("FUSIONIX_AI_MOCK") == "true":
+    if os.getenv("CTRLPLUSZ_AI_MOCK") == "true" or os.getenv("CTRLZ_AI_MOCK") == "true":
         return MockAIProvider(options.get("mockResponse"))
     return OpenAICompatibleProvider(options)
 
