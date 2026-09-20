@@ -39,17 +39,16 @@ router = APIRouter(prefix="/api/capsules", tags=["Bug Capsules"])
 )
 def create_new_capsule(capsule_in: BugCapsuleCreate, x_api_key: Optional[str] = Header(None)):
     try:
-        if not x_api_key:
-            raise HTTPException(status_code=401, detail="Missing X-API-Key header")
-        
         db = __import__("database").get_database()
-        app = db["applications"].find_one({"apiKey": x_api_key})
-        if not app:
-            raise HTTPException(status_code=401, detail="Invalid API key")
-            
-        workspace_id = app["workspaceId"]
-        capsule_in.workspaceId = workspace_id
-        capsule_in.applicationId = app["id"]
+        if x_api_key:
+            app = db["applications"].find_one({"apiKey": x_api_key})
+            if not app:
+                raise HTTPException(status_code=401, detail="Invalid API key")
+            workspace_id = app["workspaceId"]
+            capsule_in.workspaceId = workspace_id
+            capsule_in.applicationId = app["id"]
+        elif not capsule_in.workspaceId:
+            capsule_in.workspaceId = "default-workspace"
         
         capsule = create_capsule(capsule_in)
         return CapsuleDetailResponse(success=True, capsule=capsule)
@@ -100,25 +99,30 @@ def get_capsules(
         traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list capsules: {type(e).__name__} {str(e)}",
+            detail=f"Failed to list capsules: {type(e).__name__}",
         )
 
 
 @router.get(
-    "/compare/{capsule_a}/{capsule_b}",
+    "/compare/{capsule_a_id}/{capsule_b_id}",
     response_model=CompareResponse,
     summary="Compare Two Bug Capsules",
-    description="Compare source, timestamp, error, environment, Git context, event count, and status between two capsules.",
+    description="Compare development and production capsules to identify correlation, drift, and root causes.",
 )
-def compare_two_capsules(capsule_a: str, capsule_b: str, workspace_id: str = Depends(get_current_workspace_id)):
-    # require_pro_plan removed
+def compare_two_capsules(capsule_a_id: str, capsule_b_id: str, workspace_id: str = Depends(get_current_workspace_id)):
     try:
-        comparison = compare_capsules(capsule_a, capsule_b, workspace_id)
+        comparison = compare_capsules(capsule_a_id, capsule_b_id, workspace_id)
         return CompareResponse(success=True, comparison=comparison)
     except CapsuleNotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
     except DatabaseNotConnectedError as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -129,10 +133,10 @@ def compare_two_capsules(capsule_a: str, capsule_b: str, workspace_id: str = Dep
 @router.get(
     "/{capsule_id}",
     response_model=CapsuleDetailResponse,
-    summary="Retrieve a Bug Capsule",
-    description="Get complete details of a specific Bug Capsule by ID.",
+    summary="Get Bug Capsule by ID",
+    description="Fetch a single Bug Capsule by its unique identifier.",
 )
-def get_single_capsule(capsule_id: str, workspace_id: str = Depends(get_current_workspace_id)):
+def get_capsule(capsule_id: str, workspace_id: str = Depends(get_current_workspace_id)):
     try:
         capsule = get_capsule_by_id(capsule_id, workspace_id)
         if not capsule:
@@ -143,8 +147,16 @@ def get_single_capsule(capsule_id: str, workspace_id: str = Depends(get_current_
         return CapsuleDetailResponse(success=True, capsule=capsule)
     except HTTPException:
         raise
+    except CapsuleNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
     except DatabaseNotConnectedError as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -155,17 +167,23 @@ def get_single_capsule(capsule_id: str, workspace_id: str = Depends(get_current_
 @router.patch(
     "/{capsule_id}",
     response_model=CapsuleDetailResponse,
-    summary="Update a Bug Capsule",
-    description="Update fields such as status, aiAnalysis, or metadata on an existing capsule.",
+    summary="Update Bug Capsule Status",
+    description="Update mutable fields of a Bug Capsule, primarily its lifecycle status.",
 )
-def update_existing_capsule(capsule_id: str, update_in: BugCapsuleUpdate, workspace_id: str = Depends(get_current_workspace_id)):
+def patch_capsule(capsule_id: str, update_in: BugCapsuleUpdate, workspace_id: str = Depends(get_current_workspace_id)):
     try:
-        updated = update_capsule(capsule_id, update_in, workspace_id)
-        return CapsuleDetailResponse(success=True, capsule=updated)
+        capsule = update_capsule(capsule_id, update_in, workspace_id)
+        return CapsuleDetailResponse(success=True, capsule=capsule)
     except CapsuleNotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
     except DatabaseNotConnectedError as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -176,25 +194,26 @@ def update_existing_capsule(capsule_id: str, update_in: BugCapsuleUpdate, worksp
 @router.delete(
     "/{capsule_id}",
     response_model=GenericResponse,
-    summary="Delete a Bug Capsule",
-    description="Permanently remove a Bug Capsule from the system.",
+    summary="Delete Bug Capsule",
+    description="Remove a Bug Capsule by its ID.",
 )
-def delete_existing_capsule(capsule_id: str, workspace_id: str = Depends(get_current_workspace_id)):
+def remove_capsule(capsule_id: str, workspace_id: str = Depends(get_current_workspace_id)):
     try:
-        deleted = delete_capsule(capsule_id, workspace_id)
-        if not deleted:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Capsule with ID '{capsule_id}' not found.",
-            )
+        delete_capsule(capsule_id, workspace_id)
         return GenericResponse(
             success=True,
-            message=f"Capsule '{capsule_id}' successfully deleted.",
+            message=f"Capsule '{capsule_id}' deleted successfully.",
         )
-    except HTTPException:
-        raise
+    except CapsuleNotFoundError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e),
+        )
     except DatabaseNotConnectedError as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -269,9 +288,11 @@ async def run_ai_analysis(capsule_id: str, user_id: str = Depends(verify_supabas
         analyzer = BugAnalyzer()
         
         # Diagnostic printing
-        print(f"AI_PROVIDER={analyzer.provider.provider_name}")
-        print(f"AI_MODEL={analyzer.provider.model}")
-        print(f"AI_BASE_URL={analyzer.provider.base_url}")
+        provider_name = getattr(analyzer.provider, "provider_name", "unknown")
+        provider_display = "Ollama" if provider_name.lower() == "ollama" else provider_name.capitalize()
+        model_name = getattr(analyzer.provider, "model", "unknown")
+        print(f"[AI] Provider: {provider_display}")
+        print(f"[AI] Model: {model_name}")
 
         ai_result = await analyzer.analyze(capsule_doc)
         
@@ -281,6 +302,8 @@ async def run_ai_analysis(capsule_id: str, user_id: str = Depends(verify_supabas
         ai_result["relatedBugIds"] = []
         ai_result["analyzedAt"] = __import__('datetime').datetime.utcnow().isoformat() + "Z"
         ai_result["evidence"] = []
+        ai_result["success"] = True
+        ai_result["analysis"] = dict(ai_result)
             
         collection.update_one({"id": capsule_id}, {"$set": {"aiAnalysis": ai_result, "ai": ai_result}})
 

@@ -16,6 +16,7 @@
     "dev": "npm run backend:start",
     "demo:bug": "node examples/demo-bug.js",
     "demo:seed": "node scripts/seed-demo.js",
+    "demo:e2e": "node scripts/demo-e2e.js",
     "demo": "node scripts/seed-demo.js",
     "backend:start": "cd backend && uvicorn main:app --reload",
     "backend:test": "pytest backend/",

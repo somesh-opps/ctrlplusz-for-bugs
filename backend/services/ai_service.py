@@ -8,11 +8,68 @@ class AIProvider:
     async def generate_completion(self, prompt: str, system_prompt: str) -> str:
         raise NotImplementedError("generate_completion() must be implemented by subclass")
 
-class OpenAICompatibleProvider(AIProvider):
+class OllamaProvider(AIProvider):
     def __init__(self, options: Dict[str, Any] = None):
         options = options or {}
+        self.provider_name = "ollama"
+        base_url = (
+            options.get("baseUrl") or
+            options.get("base_url") or
+            os.getenv("OLLAMA_BASE_URL") or
+            "http://localhost:11434"
+        )
+        self.base_url = base_url.rstrip("/")
+        self.model = (
+            options.get("model") or
+            os.getenv("OLLAMA_MODEL") or
+            "qwen3:8b"
+        )
+        self.timeout = float(options.get("timeout") or os.getenv("OLLAMA_TIMEOUT", "120.0"))
+
+    def is_configured(self) -> bool:
+        return True
+
+    async def generate_completion(self, prompt: str, system_prompt: str) -> str:
+        print(f"[AI] Provider: Ollama")
+        print(f"[AI] Model: {self.model}")
+        endpoint = f"{self.base_url}/api/chat"
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt}
+            ],
+            "format": "json",
+            "stream": False,
+            "options": {
+                "temperature": 0.1
+            }
+        }
+
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            try:
+                response = await client.post(endpoint, json=payload)
+            except httpx.ConnectError as e:
+                raise Exception(f"Failed to connect to Ollama at {self.base_url}. Is Ollama running? Error: {str(e)}")
+            except Exception as e:
+                raise Exception(f"Ollama request error: {str(e)}")
+
+            if not response.is_success:
+                raise Exception(f"Ollama HTTP {response.status_code}: {response.text}")
+
+            data = response.json()
+            message = data.get("message", {})
+            content = message.get("content")
+            if not content:
+                raise Exception("Ollama returned an empty message content.")
+
+            return content
+
+class OpenAICompatibleProvider(AIProvider):
+    def __init__(self, options: Dict[str, Any] = None, force_provider: str = None):
+        options = options or {}
         
-        self.provider_name = "unknown"
+        self.provider_name = force_provider or "unknown"
         
         self.api_key = (
             options.get("apiKey") or
@@ -26,21 +83,22 @@ class OpenAICompatibleProvider(AIProvider):
         default_base_url = "https://api.openai.com/v1"
         default_model = "gpt-4o-mini"
 
-        if os.getenv("CTRLPLUSZ_AI_API_KEY") or os.getenv("CTRLZ_AI_API_KEY"):
-            self.provider_name = "ctrlplusz"
-        elif os.getenv("GROQ_API_KEY"):
+        if force_provider == "groq" or (not force_provider and os.getenv("GROQ_API_KEY")):
             self.provider_name = "groq"
             default_base_url = "https://api.groq.com/openai/v1"
             default_model = "llama3-8b-8192"
-        elif os.getenv("OPENAI_API_KEY"):
+        elif force_provider == "ctrlplusz" or (not force_provider and (os.getenv("CTRLPLUSZ_AI_API_KEY") or os.getenv("CTRLZ_AI_API_KEY"))):
+            self.provider_name = "ctrlplusz"
+        elif force_provider == "openai" or (not force_provider and os.getenv("OPENAI_API_KEY")):
             self.provider_name = "openai"
-        elif os.getenv("GEMINI_API_KEY"):
+        elif force_provider == "gemini" or (not force_provider and os.getenv("GEMINI_API_KEY")):
             self.provider_name = "gemini"
             default_base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
             default_model = "gemini-1.5-flash"
 
         base_url = (
             options.get("baseUrl") or
+            (os.getenv("GROQ_BASE_URL") if self.provider_name == "groq" else None) or
             os.getenv("CTRLPLUSZ_AI_BASE_URL") or
             os.getenv("OPENAI_BASE_URL") or
             default_base_url
@@ -49,7 +107,7 @@ class OpenAICompatibleProvider(AIProvider):
 
         self.model = (
             options.get("model") or
-            os.getenv("GROQ_MODEL") or
+            (os.getenv("GROQ_MODEL") if self.provider_name == "groq" else None) or
             os.getenv("CTRLPLUSZ_AI_MODEL") or
             os.getenv("OPENAI_MODEL") or
             default_model
@@ -97,6 +155,9 @@ class OpenAICompatibleProvider(AIProvider):
 
 class MockAIProvider(AIProvider):
     def __init__(self, custom_response=None):
+        self.provider_name = "mock"
+        self.model = "mock-model"
+        self.base_url = "http://mock"
         self.custom_response = custom_response
 
     def is_configured(self) -> bool:
@@ -127,7 +188,30 @@ def create_ai_provider(options: Dict[str, Any] = None) -> AIProvider:
         return options["provider"]
     if os.getenv("CTRLPLUSZ_AI_MOCK") == "true" or os.getenv("CTRLZ_AI_MOCK") == "true":
         return MockAIProvider(options.get("mockResponse"))
-    return OpenAICompatibleProvider(options)
+
+    provider_type = (
+        options.get("provider_type") or
+        options.get("providerType") or
+        options.get("providerName") or
+        options.get("provider_name") or
+        os.getenv("AI_PROVIDER") or
+        ""
+    ).lower().strip()
+
+    if provider_type == "ollama":
+        return OllamaProvider(options)
+    elif provider_type == "groq":
+        return OpenAICompatibleProvider(options, force_provider="groq")
+    elif provider_type in ("openai", "ctrlplusz", "gemini"):
+        return OpenAICompatibleProvider(options, force_provider=provider_type)
+
+    # Default behavior when AI_PROVIDER is not explicitly set:
+    # If GROQ_API_KEY is configured and no OLLAMA environment is specified, fall back to Groq
+    if os.getenv("GROQ_API_KEY") and not os.getenv("OLLAMA_MODEL") and not os.getenv("OLLAMA_BASE_URL"):
+        return OpenAICompatibleProvider(options)
+    
+    # Default to Ollama as the primary local AI inference provider
+    return OllamaProvider(options)
 
 def sanitize_text(text: str) -> str:
     if not isinstance(text, str):
@@ -219,13 +303,29 @@ class BugAnalyzer:
             lower = parsed.get("confidence").lower().strip()
             if lower in valid_confidences:
                 confidence = lower
+        elif isinstance(parsed.get("confidence"), (int, float)):
+            val = float(parsed.get("confidence"))
+            if val >= 0.8:
+                confidence = 'high'
+            elif val >= 0.5:
+                confidence = 'medium'
+            else:
+                confidence = 'low'
+
+        code_change = parsed.get("codeChange")
+        if isinstance(code_change, dict):
+            code_change_str = json.dumps(code_change)
+        elif code_change is not None:
+            code_change_str = str(code_change).strip()
+        else:
+            code_change_str = None
 
         return {
             "rootCause": sanitize_text(parsed.get("rootCause", "").strip()),
             "explanation": sanitize_text(parsed.get("explanation", "").strip()),
             "suggestedFix": sanitize_text(parsed.get("suggestedFix", "").strip()),
             "confidence": confidence,
-            "codeChange": str(parsed.get("codeChange")).strip() if parsed.get("codeChange") else None
+            "codeChange": code_change_str
         }
 
     async def analyze(self, capsule: dict) -> dict:

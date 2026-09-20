@@ -39,7 +39,8 @@ def get_wallet(user_id: str) -> CreditWallet:
     wallets_col = database.get_credit_wallets_collection()
     wallet_doc = wallets_col.find_one({"userId": user_id})
     if not wallet_doc:
-        wallet = CreditWallet(userId=user_id, balance=0)
+        initial_balance = 100 if user_id.startswith("demo-") else 0
+        wallet = CreditWallet(userId=user_id, balance=initial_balance)
         try:
             wallets_col.insert_one(wallet.model_dump())
             return wallet
@@ -51,6 +52,11 @@ def get_wallet(user_id: str) -> CreditWallet:
 def deduct_credits(user_id: str, amount: int, reference_id: str, description: str):
     if amount <= 0:
         return True
+    
+    # Ensure wallet exists
+    wallet = get_wallet(user_id)
+    if wallet.balance < amount:
+        raise InsufficientCreditsException(required=amount, available=wallet.balance)
     
     wallets_col = database.get_credit_wallets_collection()
     tx_col = database.get_credit_transactions_collection()
