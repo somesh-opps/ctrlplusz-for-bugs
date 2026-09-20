@@ -111,3 +111,4 @@ extension/node_modules/
 # Manus / agent tool artifacts (auto-generated, not part of source)
 .manus-logs/
 .freebuff/
+restartchat.txt
