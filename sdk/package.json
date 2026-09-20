@@ -1,7 +1,7 @@
 {
-  "name": "@ctrlplus/bug-replay-sdk",
+  "name": "@ctrlz/bug-sdk",
   "version": "0.1.0",
-  "description": "Bug Replay production error and session capture SDK",
+  "description": "Ctrl+Z for Bugs — production error capture and Bug Capsule SDK",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -15,7 +15,8 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsup",
@@ -23,19 +24,22 @@
     "test": "vitest",
     "test:run": "vitest run",
     "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "keywords": [
-    "bug-replay",
+    "ctrlz",
+    "bug-capsule",
     "error-tracking",
     "session-replay",
     "debugging",
     "developer-tools",
-    "sdk"
+    "sdk",
+    "production-monitoring"
   ],
-  "author": "CtrlPlus",
+  "author": "Ctrl+Z for Bugs",
   "license": "MIT",
   "devDependencies": {
     "@ctrlplus/shared": "workspace:*",
@@ -48,3 +52,4 @@
     "vitest": "^5.0.0"
   }
 }
+

@@ -1,0 +1,13 @@
+{
+  "name": "customer-demo",
+  "version": "1.0.0",
+  "description": "Local integration test for @ctrlz/bug-sdk tarball install",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --experimental-vm-modules test.mjs"
+  },
+  "dependencies": {
+    "@ctrlz/bug-sdk": "file:ctrlz-bug-sdk-0.1.0.tgz"
+  }
+}

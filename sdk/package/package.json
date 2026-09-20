@@ -1,0 +1,55 @@
+{
+  "name": "@ctrlz/bug-sdk",
+  "version": "0.1.0",
+  "description": "Ctrl+Z for Bugs — production error capture and Bug Capsule SDK",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "keywords": [
+    "ctrlz",
+    "bug-capsule",
+    "error-tracking",
+    "session-replay",
+    "debugging",
+    "developer-tools",
+    "sdk",
+    "production-monitoring"
+  ],
+  "author": "Ctrl+Z for Bugs",
+  "license": "MIT",
+  "devDependencies": {
+    "@ctrlplus/shared": "workspace:*",
+    "@types/node": "^22.20.2",
+    "eslint": "^10.10.0",
+    "jsdom": "^30.0.1",
+    "prettier": "^3.9.6",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.0"
+  }
+}
+

@@ -13,6 +13,8 @@
     "sdk:build": "npm run build --workspace=sdk",
     "sdk:test": "npm run test:run --workspace=sdk",
     "sdk:typecheck": "npm run typecheck --workspace=sdk",
+    "sdk:pack": "npm run build --workspace=sdk && npm pack --workspace=sdk",
+    "sdk:demo": "node customer-demo/test.mjs",
     "dev": "npm run backend:start",
     "demo:bug": "node examples/demo-bug.js",
     "demo:seed": "node scripts/seed-demo.js",

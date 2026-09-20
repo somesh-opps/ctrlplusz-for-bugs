@@ -8,6 +8,13 @@ build/
 coverage/
 *.log
 
+# npm pack tarballs (local packaging artifacts, not source)
+*.tgz
+
+# Customer demo env (never commit real API keys)
+customer-demo/.env
+
+
 # Python
 venv/
 .venv/
